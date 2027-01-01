@@ -111,15 +111,16 @@ async function capture(browser, viewport) {
       throw new Error('Internal feature navigation missing');
     }
     if (viewport.width < 992) {
-      await nav.waitFor({ state: 'hidden' });
+      await nav.waitFor({ state: 'hidden', timeout: 5000 });
       await toggle.click();
-      await nav.waitFor({ state: 'visible' });
+      // Bootstrap ignores a second toggle while the opening transition is active.
+      await page.locator('#appHeaderMenu.collapse.show').waitFor({ state: 'visible', timeout: 5000 });
       if (await toggle.getAttribute('aria-expanded') !== 'true' ||
           !(await nav.locator('[data-cta-position="header"]').isVisible())) {
         throw new Error('Mobile menu did not expose CTA and expanded state');
       }
       await toggle.click();
-      await nav.waitFor({ state: 'hidden' });
+      await nav.waitFor({ state: 'hidden', timeout: 5000 });
     } else if (!(await nav.isVisible()) || await toggle.isVisible()) {
       throw new Error('Desktop navigation is not visible');
     }
