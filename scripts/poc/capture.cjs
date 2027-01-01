@@ -1,0 +1,146 @@
+'use strict';
+
+// PoC only: capture the locally running Razor home page without external requests.
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const origin = 'http://127.0.0.1:5250';
+const output = path.resolve(process.env.POC_OUTPUT || 'poc-output');
+const viewports = [
+  { width: 320, height: 800 },
+  { width: 390, height: 844 },
+  { width: 575, height: 900 },
+  { width: 576, height: 900 },
+  { width: 768, height: 1024 },
+  { width: 991, height: 900 },
+  { width: 992, height: 900 },
+  { width: 1440, height: 900 },
+];
+
+async function capture(browser, viewport) {
+  const context = await browser.newContext({
+    viewport,
+    deviceScaleFactor: 1,
+    serviceWorkers: 'block',
+    locale: 'ja-JP',
+  });
+  const result = {
+    viewport,
+    blockedExternalOrigins: [],
+    localErrors: [],
+    consoleErrors: [],
+    pageErrors: [],
+  };
+  const blocked = new Set();
+  try {
+    // Registered before navigation; only loopback GET/HEAD may reach a server.
+    await context.route('**/*', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin === origin && ['GET', 'HEAD'].includes(request.method())) {
+        await route.continue();
+      } else {
+        if (url.origin !== origin) {
+          blocked.add(url.origin);
+          // Supply an empty local response: no request is sent to the destination.
+          await route.fulfill({ status: 204, body: '' });
+        } else {
+          result.localErrors.push('Blocked non-read-only request: ' + request.method());
+          await route.abort('blockedbyclient');
+        }
+      }
+    });
+    await context.routeWebSocket('**/*', (socket) => {
+      socket.close();
+      result.localErrors.push('Unexpected WebSocket blocked');
+    });
+    const page = await context.newPage();
+    page.on('pageerror', error => result.pageErrors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error') {
+        result.consoleErrors.push(message.text());
+      }
+    });
+    page.on('response', response => {
+      const url = new URL(response.url());
+      if (url.origin === origin && response.status() >= 400) {
+        result.localErrors.push(response.status() + ' ' + url.pathname);
+      }
+    });
+    page.on('requestfailed', request => {
+      const url = new URL(request.url());
+      if (url.origin === origin) {
+        result.localErrors.push(request.failure()?.errorText + ' ' + url.pathname);
+      }
+    });
+
+    const response = await page.goto(origin + '/', { waitUntil: 'load', timeout: 30000 });
+    if (!response || response.status() !== 200 || new URL(page.url()).origin !== origin) {
+      throw new Error('Home page did not return a local HTTP 200');
+    }
+    await page.locator('.top-page').waitFor({ state: 'visible' });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      // Bring lazy images into view before capturing the full page.
+      const step = Math.max(1, window.innerHeight);
+      for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
+        window.scrollTo(0, y);
+        await new Promise(resolve => setTimeout(resolve, 60));
+      }
+      window.scrollTo(0, 0);
+      const localImages = [...document.images].filter(img =>
+        new URL(img.currentSrc || img.src, location.href).origin === location.origin);
+      await Promise.allSettled(localImages.map(img => img.decode()));
+    });
+    const metrics = await page.evaluate(() => ({
+      clientWidth: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      localImageFailures: [...document.images]
+        .filter(img => new URL(img.currentSrc || img.src, location.href).origin === location.origin)
+        .filter(img => !img.complete || img.naturalWidth === 0)
+        .map(img => new URL(img.currentSrc || img.src).pathname),
+    }));
+    Object.assign(result, metrics);
+    result.horizontalOverflow = metrics.scrollWidth > metrics.clientWidth + 1;
+    const filename = 'home-' + viewport.width + 'px.png';
+    await page.screenshot({ path: path.join(output, filename), fullPage: true, animations: 'disabled' });
+    result.screenshot = filename;
+  } catch (error) {
+    result.captureError = error.message;
+  } finally {
+    result.blockedExternalOrigins = [...blocked].sort();
+    await context.close();
+  }
+  return result;
+}
+
+async function main() {
+  await fs.mkdir(output, { recursive: true });
+  const browser = await chromium.launch();
+  const results = [];
+  try {
+    for (const viewport of viewports) {
+      results.push(await capture(browser, viewport));
+    }
+  } finally {
+    await browser.close();
+  }
+
+  await fs.writeFile(path.join(output, 'report.json'), JSON.stringify({
+    commit: process.env.GITHUB_SHA || 'local',
+    note: 'Chromium viewport simulation only; external requests intercepted, no real phone or release acceptance test.',
+    results,
+  }, null, 2) + '\n');
+  console.log(JSON.stringify(results, null, 2));
+  if (results.some(r => r.captureError || r.localErrors.length ||
+      r.pageErrors.length || r.consoleErrors.length || r.localImageFailures?.length)) {
+    process.exitCode = 1;
+  }
+  // Overflow is recorded as baseline evidence, not passed off as an acceptance test.
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

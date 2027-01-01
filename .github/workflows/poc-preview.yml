@@ -1,0 +1,79 @@
+name: PoC UI snapshots
+
+# Only this temporary branch. No deployment, Azure credentials or real external services.
+on:
+  push:
+    branches: ['poc/top-page-ui']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: poc-top-page-ui
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/poc/top-page-ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASPNETCORE_ENVIRONMENT: Staging
+      DOTNET_ENVIRONMENT: Staging
+      Tracking__Enabled: 'false'
+      AffiliateLinks__FpConsultation__Url: 'https://example.invalid/fp?ref=poc'
+      AffiliateLinks__FpConsultation__TrackingPixelUrl: 'https://example.invalid/pixel.gif'
+      AffiliateLinks__FpConsultation__IsSponsored: 'true'
+      MicroCms__ServiceDomain: 'poc-disabled'
+      MicroCms__ApiKey: ''
+      Smtp__Host: '127.0.0.1'
+      Smtp__User: ''
+      Smtp__Password: ''
+      Smtp__ToAddress: ''
+      POC_OUTPUT: ${{ runner.temp }}/poc-output
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build existing Razor app
+        run: |
+          dotnet restore LifePlan.slnx
+          dotnet build LifePlan.slnx -c Release -m:1 --no-restore
+      - name: Prepare temporary browser dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/poc-browser"
+          npm install --prefix "$RUNNER_TEMP/poc-browser" --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          "$RUNNER_TEMP/poc-browser/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Capture local-only UI
+        shell: bash
+        run: |
+          mkdir -p "$POC_OUTPUT"
+          dotnet run --project LifePlan/LifePlan.csproj -c Release --no-build --no-launch-profile --urls http://127.0.0.1:5250 > "$RUNNER_TEMP/poc-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in {1..60}; do
+            if curl --silent --fail --max-time 2 http://127.0.0.1:5250/ > /dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true || { cat "$RUNNER_TEMP/poc-server.log"; exit 1; }
+          NODE_PATH="$RUNNER_TEMP/poc-browser/node_modules" node scripts/poc/capture.cjs
+      - name: Save snapshots and diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poc-ui-snapshots
+          path: ${{ runner.temp }}/poc-output
+          if-no-files-found: warn
+          retention-days: 7
