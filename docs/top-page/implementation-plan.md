@@ -2,6 +2,7 @@
 
 - 状態: 基本設計 v0.2（独立レビュー指摘反映済み、実装前）
 - 要件の正本: [feature-spec.md](feature-spec.md) v0.4
+- 詳細設計: [detailed-design.md](detailed-design.md)、[詳細テスト計画](verification-plan.md)（実装前）
 - 関連: [未確定事項](open-issues.md)、[UI実装ガイドライン](../common/ui-implementation-guidelines.md)、[実機での動作確認手順](../common/real-device-testing.md)
 - Figma: [TOP_PC_ver.2](https://www.figma.com/design/uULQ3UvpBi1o2x5EIQYiXT/LifePlanApp_UI?node-id=103-819)
 - 検討対象コード: develop相当の `803288568591d4b4bb9f1901b8c0bf87291e19f1`（要件追加ブランチのアプリコードは同一）
