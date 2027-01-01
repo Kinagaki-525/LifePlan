@@ -371,3 +371,32 @@ body {
   }
 
 }
+
+/* Candidate shared header/footer colors for the visual PoC only.
+   Full cross-page token migration still requires design approval and regression testing. */
+.app-header,
+.app-footer {
+  --ui-color-muted: #626262;
+}
+
+.app-header .app-header__cta {
+  background: #2f7d52;
+  color: var(--ui-color-background);
+}
+
+.app-header .app-header__cta:hover,
+.app-header .app-header__cta:focus {
+  background: #256b44;
+}
+
+.app-header__links .nav-link:hover,
+.app-header__links .nav-link:focus,
+.app-header__links .nav-link.active {
+  color: #256b44;
+}
+
+@media (min-width: 992px) {
+  .app-footer {
+    min-height: var(--ui-top-footer-min-height);
+  }
+}

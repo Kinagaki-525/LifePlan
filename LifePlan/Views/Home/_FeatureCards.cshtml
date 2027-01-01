@@ -3,22 +3,20 @@
 
 <section class="top-features" id="features" aria-labelledby="features-heading">
     <div class="top-features__inner">
-        <h2 id="features-heading" class="top-section-title">できること</h2>
+        <h2 id="features-heading" class="top-section-title top-section-title--center">本アプリでできること</h2>
         <ul class="top-features__grid" role="list">
             @foreach (var feature in Model.Features)
             {
                 <li>
                     <article id="@feature.Id" class="feature-card">
+                        @* PoC only: reserved slots for the original illustrations, not replacement artwork. *@
+                        <div class="feature-card__image top-image-slot" aria-hidden="true"></div>
                         <h3 class="feature-card__title">@feature.Title</h3>
                         <p class="feature-card__text">@feature.Description</p>
                         @if (feature.IsAvailable && feature.Id == "fp-consultation" && Model.FpConsultationLink is { } fpLink)
                         {
                             <a class="app-button app-button--primary feature-card__button" href="@fpLink.Url"
                                target="_blank" rel="@fpLink.Rel" aria-label="FP相談を使ってみる">使ってみる</a>
-                            @if (fpLink.IsSponsored)
-                            {
-                                <span class="feature-card__pr" aria-label="広告">PR</span>
-                            }
                             @if (ExternalTracking.IsEnabled && fpLink.HasTrackingPixel)
                             {
                                 <img class="feature-card__tracking-pixel" src="@fpLink.TrackingPixelUrl" width="1" height="1" alt="">
@@ -35,6 +33,12 @@
                         {
                             <span class="feature-card__coming"><span aria-hidden="true">Coming Soon...</span><span class="visually-hidden">準備中</span></span>
                         }
+                        <div class="feature-card__meta">
+                            @if (feature.Id == "fp-consultation" && feature.IsAvailable && Model.FpConsultationLink is { IsSponsored: true })
+                            {
+                                <span class="feature-card__pr" aria-label="広告">PR</span>
+                            }
+                        </div>
                     </article>
                 </li>
             }

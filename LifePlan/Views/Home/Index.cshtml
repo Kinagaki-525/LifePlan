@@ -32,37 +32,71 @@
 </script>
 
 <section class="top-page" aria-label="ふたりの家計 トップページ">
-
     <p class="top-affiliate-notice">※当サイトはアフィリエイト広告を利用しています</p>
 
-    <section class="top-hero">
+    <section class="top-hero" aria-labelledby="hero-heading">
         <div class="top-hero__inner">
-            <h1 class="top-hero__title">
-                ふたりの未来を、<br />お金の不安なく歩もう。
-            </h1>
-            <div class="top-hero__divider" aria-hidden="true"></div>
-            <p class="top-hero__lead">婚約〜子育てまでのお金を</p>
-            <p class="top-hero__lead">一緒に考えるカップル・夫婦向けアプリ</p>  @* ← キーワード追加 *@
-            <a class="app-button app-button--primary top-hero__cta"
-                   asp-controller="LifePlan" asp-action="Index" data-cta-position="hero"
-                   aria-label="無料でライフプランを作成する">
-                ▶ 無料でライフプランを作る
-            </a>
+            <div class="top-hero__content">
+                <h1 id="hero-heading" class="top-hero__title">ふたりの未来を、<br />お金の不安なく歩もう。</h1>
+                <div class="top-hero__divider" aria-hidden="true"></div>
+                <p class="top-hero__lead">婚約〜子育てまでのお金を<br />一緒に考えるアプリ</p>
+                <a class="app-button app-button--primary top-hero__cta" asp-controller="LifePlan" asp-action="Index"
+                   data-cta-position="hero" aria-label="無料でライフプランを作成する">▶ 無料でライフプランを作る</a>
+            </div>
+            @* PoC only: original Figma artwork has not yet been exported. Do not replace it with a screenshot. *@
+            <div class="top-hero__image top-image-slot">
+                <span>イラスト素材取得後に反映</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="top-about" aria-labelledby="about-heading">
+        <div class="top-about__inner">
+            <div class="top-section-heading">
+                <span class="top-section-label" aria-hidden="true">ABOUT</span>
+                <h2 id="about-heading" class="top-section-title">ふたりの家計とは？</h2>
+            </div>
+            <div class="top-about__panel">
+                <div class="top-about__copy">
+                    <p class="top-about__lead">婚約から子育てまで、ふたりのお金の悩みをまるごとサポートするサービスです。</p>
+                    <p>収入・支出・ライフイベントを入力するだけで、将来のお金の流れを自動で可視化。<br />結婚式の費用から老後の貯蓄まで、ふたりの未来を考えるライフプランが作れます。</p>
+                </div>
+                <div class="top-about__benefits">
+                    <div class="top-about__benefit">
+                        <strong>無料</strong>
+                        <span>ライフプラン作成</span>
+                    </div>
+                    <div class="top-about__benefit">
+                        <strong class="top-about__benefit--pending">所要時間</strong>
+                        <span>確認中</span>
+                    </div>
+                </div>
+            </div>
         </div>
     </section>
 
     <section class="top-worries" aria-labelledby="worries-heading">
         <div class="top-worries__inner">
-            <h2 id="worries-heading" class="top-section-title">こんなお悩みありませんか？</h2>
+            <h2 id="worries-heading" class="top-section-title top-section-title--center">こんなお悩みありませんか？</h2>
             <ul class="top-worries__grid" role="list">
-                <li class="top-worry-item"><span>結婚式の費用が心配で式場選びが進まない</span></li>
-                <li class="top-worry-item"><span>子どもができたら生活費はどうなるの？</span></li>
-                <li class="top-worry-item"><span>夫婦でお金の話をするのが気まずい</span></li>
-                <li class="top-worry-item"><span>老後のためにいくら貯蓄すべき？</span></li>
+                <li class="top-worry-item"><span class="top-worry-item__icon top-image-slot" aria-hidden="true"></span><span class="top-worry-item__text">結婚式の費用が心配で式場選びが進まない</span></li>
+                <li class="top-worry-item"><span class="top-worry-item__icon top-image-slot" aria-hidden="true"></span><span class="top-worry-item__text">子どもができたら生活費はどうなるの？</span></li>
+                <li class="top-worry-item"><span class="top-worry-item__icon top-image-slot" aria-hidden="true"></span><span class="top-worry-item__text">夫婦でお金の話をするのが気まずい</span></li>
+                <li class="top-worry-item"><span class="top-worry-item__icon top-image-slot" aria-hidden="true"></span><span class="top-worry-item__text">老後のためにいくら貯蓄すべき？</span></li>
             </ul>
         </div>
     </section>
 
     <partial name="_FeatureCards" model="Model" />
+    <partial name="_TrustSections" />
+    <partial name="_Faq" />
 
+    <section class="top-bottom-cta" aria-labelledby="bottom-cta-heading">
+        <div class="top-bottom-cta__inner">
+            <h2 id="bottom-cta-heading" class="top-section-title top-section-title--center">まずは無料で、ふたりのライフプランを作ってみよう</h2>
+            <p>ふたりの未来を、お金の不安なく歩みましょう。</p>
+            <a class="app-button app-button--primary top-bottom-cta__button" asp-controller="LifePlan" asp-action="Index"
+               data-cta-position="bottom">▶ ライフプランを作る</a>
+        </div>
+    </section>
 </section>

@@ -124,6 +124,47 @@ async function capture(browser, viewport) {
     } else if (!(await nav.isVisible()) || await toggle.isVisible()) {
       throw new Error('Desktop navigation is not visible');
     }
+    const headings = await page.locator('.top-page > section').evaluateAll(sections =>
+      sections.map(section => section.getAttribute('aria-labelledby')));
+    if (headings.join(',') !== 'hero-heading,about-heading,worries-heading,features-heading,trust-heading,voice-heading,faq-heading,bottom-cta-heading') {
+      throw new Error('Unexpected section order: ' + headings.join(','));
+    }
+    const columns = await page.locator('.top-features__grid').evaluate(grid =>
+      getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+    const expectedColumns = viewport.width >= 992 ? 3 : viewport.width >= 576 ? 2 : 1;
+    if (columns !== expectedColumns) {
+      throw new Error('Unexpected feature columns: ' + columns);
+    }
+    const ctas = await page.locator('[data-cta-position]').evaluateAll(links =>
+      links.map(link => ({ position: link.dataset.ctaPosition, href: link.getAttribute('href') })));
+    const hero = ctas.find(cta => cta.position === 'hero');
+    if (!hero?.href || ['header', 'feature', 'bottom'].some(position =>
+        !ctas.some(cta => cta.position === position && cta.href === hero.href))) {
+      throw new Error('Life plan CTA routes differ');
+    }
+    const faq = page.locator('.top-faq__item');
+    const opened = page.locator('.top-faq__item[open]');
+    if (await faq.count() !== 5 || await opened.count() !== 0) {
+      throw new Error('FAQ initial state or number changed');
+    }
+    await faq.nth(0).locator('summary').click();
+    await faq.nth(1).locator('summary').press('Enter');
+    if (await opened.count() !== 2 || !(await faq.nth(0).locator('.top-faq__answer').isVisible())) {
+      throw new Error('FAQ did not independently expand via mouse and keyboard');
+    }
+    if ([390, 1440].includes(viewport.width)) {
+      await page.locator('.top-faq').screenshot({
+        path: path.join(output, 'faq-expanded-' + viewport.width + 'px.png'),
+        animations: 'disabled',
+      });
+    }
+    await faq.nth(0).locator('summary').click();
+    await faq.nth(1).locator('summary').press('Space');
+    if (await opened.count() !== 0) {
+      throw new Error('FAQ did not collapse via mouse and keyboard');
+    }
+    result.sectionLayoutAndFaq = 'passed';
+    result.featureColumns = columns;
     result.navigationAndTracking = 'passed';
     await page.evaluate(async () => {
       await document.fonts.ready;
