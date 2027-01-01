@@ -1,6 +1,6 @@
 # トップページ改修 基本設計・実装方針
 
-- 状態: 基本設計 v0.2（独立レビュー指摘反映済み、実装前）
+- 状態: 基本設計 v0.2.1（詳細設計レビューに伴う安全性の補足、実装前）
 - 要件の正本: [feature-spec.md](feature-spec.md) v0.4
 - 詳細設計: [detailed-design.md](detailed-design.md)、[詳細テスト計画](verification-plan.md)（実装前）
 - 関連: [未確定事項](open-issues.md)、[UI実装ガイドライン](../common/ui-implementation-guidelines.md)、[実機での動作確認手順](../common/real-device-testing.md)
@@ -90,7 +90,7 @@ FEATURE、VOICE、5分・登録不要・無料の範囲を確認せずに公開�
 - `ViewModels/Shared/SiteFeatureViewModel.cs`（案）: `Id`、`Title`、`Description`、`ImagePath`、`Controller`、`Action`、`Fragment`、`IsAvailable`。表示専用。準備中はルートを持たない。FPのナビルートはHome/Index＋fp-consultation、トップカードの外部URLは既存別VMで扱う。固定IDは `life-plan, expense-check, housework, wedding, articles, fp-consultation` とする。
 - `Application/Factories/SiteFeatureViewModelFactory.cs`（案）: FPリンクが利用可能かを引数として受け、順序・文言・画像パス・ルーティング情報と表示状態の6件を返す。外部I/O、広告設定値読込、URL検証、ドメイン判断を行わない。FP以外の現在の公開状態は要件5.2と一致する表示定義。
 - `HomeIndexViewModel` に6件の表示データを追加する。HomeControllerは既存ServiceからFPリンクを1回取得し、そのnull/non-nullを上記Factoryへ渡して既存VMを組み立てる。複雑な業務処理は持たない。
-- FooterFeaturesViewComponentは既存Service経由でFPリンク有無を取得し、同じFactoryの表示データで表示する。Homeでカードとフッターそれぞれが取得する場合でも現行Serviceは設定読み取り＋純粋なFactoryのみであり、外部通信は発生しない。同じ検証規則を利用することを優先し、複雑なキャッシュ基盤を追加しない。LayoutがページのViewModel型や設定値へ直接依存する構成は避ける。
+- FooterFeaturesViewComponentは既存Service経由でFPリンク有無を取得し、同じFactoryの表示データで表示する。Homeでカードとフッターそれぞれが取得する場合でも現行Serviceは設定読み取り＋純粋なFactoryのみであり、外部通信は発生しない。同じ検証規則を利用することを優先し、複雑なキャッシュ基盤を追加しない。LayoutがページのViewModel型や設定値へ直接依存する構成は避ける。設定値の型不正によるOptionsのバインド失敗は既存Service内の設定読み取り箇所だけで安全側nullへ変換し、フッターの共通化によって他の画面まで利用不能になることを防ぐ（詳細設計2.3、UT-AS/REG-05）。
 - ViewではTag Helperで内部ルートを生成、FPカードだけ既存の外部リンクとrelを使用。カード/フッターで同じ公開状態を使用し、準備中の場合はhrefを出さない。
 
 型の配置はViewModel（表示）、Application/Factories（生成・表示定義）、ViewComponent（画面表示を組み立てるMVCの入口）、View（描画）とする。Controller/ViewComponentはApplicationの既存Serviceインターフェースに依存し、Infrastructureを直接参照しない。新たなDB/API/Serviceインターフェースは不要。
@@ -169,7 +169,7 @@ Figma内の既存ベクター等からエクスポートし、外部ホストの
 
 現行のGTMは _Layout.cshtml のscript/noscriptで直接読み込む。広告ピクセルはHome/Indexが条件出力する。通常のlaunchSettingsはDevelopmentだが、launch profileを使わないローカル起動などはProduction扱いにもなり得る。Developmentだけを除外する方式を取りやめ、次の明示許可方式を採用する。
 
-- `ExternalTrackingPolicy`（仮名、単一の表示用判定）を導入し、`IWebHostEnvironment.IsProduction()` が真、かつ設定 `Tracking:Enabled` が明示的に真の場合のみ計測を許可する。設定未指定・不正値・Development・Staging・その他の環境では無効とする（安全側の既定値）。判定は共通化し、GTMのscript/noscriptとFPピクセルの全てを同じ条件で出力する。サービス/FactoryのFP可用性やPR・外部リンク表示とは分離する。既存ID/ピクセル値は変更しない。
+- `ExternalTrackingPolicy`（仮名、単一の表示用判定）を導入し、`IWebHostEnvironment.IsProduction()` が真、かつ設定 `Tracking:Enabled` が明示的に真の場合のみ計測を許可する。設定未指定・不正値・Development・Staging・その他の環境では無効とする（安全側の既定値）。判定は共通化し、GTMのscript/noscriptとFPピクセルの全てを同じ条件で出力する。LayoutのStyles/Scriptsなど既存の非計測用セクション・資材描画は条件外に維持する（詳細設計2.5）。サービス/FactoryのFP可用性やPR・外部リンク表示とは分離する。既存ID/ピクセル値は変更しない。
 - 実装候補は既存のDIに小さな具象ポリシーを登録し、LayoutとカードPartialへ注入する。Production判定と設定値の組合せを単体テスト可能にする。新規フレームワーク/計測基盤は不要。
 - `appsettings.json` の既定は `Tracking:Enabled=false`。本番Azure Web Appだけに `Tracking__Enabled=true` を設定する。現在のCDはアプリの発行物を配置するため、この設定はAzure実環境で別途管理する必要がある。実施権限者への確認・設定反映（値のみ、秘密情報不要）、実環境がProductionであることを本番反映前の必須条件とする。設定を入れずにリリースすると本番の計測が止まるため、リリース前確認が取れなければmasterへのマージ/CDに進まない。本書作成時点ではAzure変更は行わない。
 - ローカル/CIの検証前に必ず `Tracking__Enabled=false`、テスト用FP URL、ピクセルURL（例: `https://example.invalid/fp`・`https://example.invalid/pixel.gif`、または空値）、環境名を明示。実際の広告設定がappsettings.jsonにあるため、Development既定値も空に上書きする案とし、user-secrets等による再上書きに注意する。実広告URLの使用・クリック禁止。起動前に設定を確認し、検証中の外部計測送信ゼロを通信ログで確認する。
@@ -186,7 +186,7 @@ Figma内の既存ベクター等からエクスポートし、外部ホストの
 | ViewComponents/FooterFeaturesViewComponent.cs | 追加 | 既存Service、Factoryによる共通フッターデータ生成。 |
 | ViewModels/Shared/SiteFeatureViewModel.cs、Application/Factories/SiteFeatureViewModelFactory.cs | 追加 | 機能一覧・フッターの共通表示データ。 |
 | Controllers/HomeController.cs、ViewModels/Home/HomeIndexViewModel.cs | 修正 | 既存VMに共通表示データを渡す。 |
-| Application/Factories/AffiliateLinkViewModelFactory.cs | 修正 | HTTPS URL検証。 |
+| Application/Factories/AffiliateLinkViewModelFactory.cs、Application/Services/AffiliateLinkService.cs | 修正 | HTTPS URL/rel検証と、設定バインド失敗を既存Service境界で局所的に処理。 |
 | wwwroot/css/site.css、home.css | 修正 | 共通UIとトップ表示。 |
 | wwwroot/css/articles.css、life-plan.css、contact.css、privacy.css | 必要箇所のみ修正 | 操作用・文字用色、既存トークンの適切な参照、共通UI統一。個別レイアウトや動作を変えない。 |
 | Views/Shared/_Layout.cshtml.css | 必要時のみ整理 | 旧テンプレートの実際に競合するスタイルのみ。 |
@@ -207,8 +207,8 @@ Figma内の既存ベクター等からエクスポートし、外部ホストの
 | T-02 | UI | 320/375/390/768/1024/1512px、代表的な文字拡大。意図しない横溢れ・見切れ・重なりなし。メニュー、CTA、各セクションに到達。 | 02,11 |
 | T-03 | UI | ヘッダー・ロゴ・全利用開始CTA・ホーム内アンカー・記事・法的リンクを確認。非トップからのアンカーも正しい。320/375/390px・575.98/576px・991.98/992px境界付近のメニュー閉/開・トップCTA表示、JS無効時、FAQの全件開閉・キーボード操作を確認。 | 02,03,05 |
 | T-04 | 単体 | 機能Factoryの6要素・固定順・準備中3要素・FP有無での表示状態・既存ルーティング。不要な外部リンクがない。 | 04,09 |
-| T-05 | 単体 | 広告Factory: 正常HTTPS（クエリ、前後空白含む）・空/相対/HTTP/javascript/不正URL（内部空白・制御文字・バックスラッシュ・userinfo・不正エスケープを含む）・pixel有無/不正・rel既定/明示指定（opener除外・noopener必須、既存の広告関連トークン保持）・IsSponsored既定/false。URL保持/準備中/pixel無し等が期待値。 | 04,06 |
-| T-06 | UI・DOM | ダミーFP設定で有効/空/不正時のカード・footer一致、PR有無・rel/target・広告ピクセル1個/0個、準備中のリンク無し。Development/Staging/明示許可無しのProduction（launch profileなし起動を含む）ではGTM script/noscript・ピクセル0個。隔離したProduction＋明示許可時のみ本番相当のDOM確認、ピクセルは有効時1個。全検証時に実外部計測送信ゼロ。 | 04,06,11 |
+| T-05 | 単体 | 広告Factory: 正常HTTPS（クエリ、前後空白含む）・空/相対/HTTP/javascript/不正URL（内部空白・制御文字・バックスラッシュ・userinfo・不正エスケープを含む）・pixel有無/不正・rel既定/明示指定（opener除外・noopener必須、既存の広告関連トークン保持）・IsSponsored既定/false。URL保持/準備中/pixel無し等が期待値。既存Serviceの設定バインド失敗/設定nullも局所的な利用不可であることを検証（UT-AS）。 | 04,06 |
+| T-06 | UI・DOM | ダミーFP設定で有効/空/不正時のカード・footer一致、PR有無・rel/target・広告ピクセル1個/0個、準備中のリンク無し。Development/Staging/明示許可無しのProduction（launch profileなし起動を含む）ではGTM script/noscript・ピクセル0個。隔離したProduction＋明示許可時のみ本番相当のDOM確認、ピクセルは有効時1個。全検証時に実外部計測送信ゼロ。非Production＋明示trueも抑止し、レスポンスHTMLとJS有効/無効時のDOMを分ける。正常PR/告知、Styles等の非計測資材、他画面/エラー画面で設定不良の波及なしを確認（UI-06/08/09、REG-05）。 | 04,06,11 |
 | T-07 | UI・DOM | meta/title/description/canonical/OGP/JSON-LD/robots/sitemapを基準版と照合。H1 1件、承認済みコピーのみ。未公開機能・FP利用可否・無料範囲に関するメタ/本文/JSON-LD間の矛盾なし。GTMの本番相当出力・CTA位置属性。 | 05,06,07 |
 | T-08 | UI・測定 | 各候補背景に対する前景色を実ページで計算し、通常文字4.5:1、大きな文字3:1、通常・hover・focus、準備中文言や広告告知を確認。 | 12 |
 | T-09 | 回帰UI | トップ→LifePlan入力→試算→結果→再試算、タブ、グラフ年度選択、表の年度固定・年齢・横スクロール、記事一覧/詳細/カテゴリ、問い合わせの入力検証（実送信なし）、プライバシー。共通ヘッダー・フッター/ボタン/文字の変更による影響を比較。 | 08,11,12 |
@@ -260,3 +260,4 @@ A/Bは掲載素材の確定を待たず基本設計レビュー後に実装可�
 | --- | --- |
 | v0.1 | 初版。画面構成・共通UI・バックエンド・検証計画。 |
 | v0.2 | 独立レビュー7件を反映。Figmaの主要デザイン・要件のスコープは維持。 |
+| v0.2.1 | 詳細設計の独立レビューによる安全性・検証の補足（Optionsバインド失敗の局所対処、計測条件からStylesを除外、統合検証の明確化）。要件・主要デザインの変更なし。 |

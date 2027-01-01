@@ -1,7 +1,7 @@
 # トップページ改修 詳細設計書
 
-- 状態: v0.1（詳細設計、実装前・レビュー用）
-- 正本: [要件定義書 v0.4](feature-spec.md)、[基本設計 v0.2](implementation-plan.md)、[未確定事項](open-issues.md)
+- 状態: v0.2（詳細設計、独立レビュー反映済み・実装前）
+- 正本: [要件定義書 v0.4](feature-spec.md)、[基本設計 v0.2.1](implementation-plan.md)、[未確定事項](open-issues.md)
 - 検証: [詳細テスト計画](verification-plan.md)
 - ベース: develop `803288568591d4b4bb9f1901b8c0bf87291e19f1`（確認時点で変更なし）。設計文書ブランチ `docs/top-page-requirements`。
 - Figma: [TOP_PC_ver.2](https://www.figma.com/design/uULQ3UvpBi1o2x5EIQYiXT/LifePlanApp_UI?node-id=103-819)
@@ -12,7 +12,7 @@
 | 単位 | 変更するもの | 引き続き維持するもの |
 | --- | --- | --- |
 | A | site.css の操作・文字用トークン、共通操作部品、各ページの色の参照、共通ガイドライン（色確定後） | ブランド色、本文・計算値・記事API・フォーム・表/グラフ構造、iOSの16px対策 |
-| B1 | AffiliateLinkViewModelFactory の設定URL/rel検証、計測許可の表示用VMとFactory、Program.csと設定 | IAffiliateLinkService、広告事業者の正規URL全体と既定rel、PR、外部リンク契約 |
+| B1 | AffiliateLinkViewModelFactory の設定URL/rel検証と既存AffiliateLinkServiceの設定バインド例外の局所対策、計測許可の表示用VMとFactory、Program.csと設定 | IAffiliateLinkService、広告事業者の正規URL全体と既定rel、PR、外部リンク契約 |
 | B2 | 6機能の共通VM/Factory、HomeControllerとHomeIndexVM、共通ナビ・FooterFeatures、アンカー | MVCルート、既存SEOの形式、トップ以外のヘッダーCTA非表示条件、記事のactive判定 |
 | C | Home/Index、3つのPartial、Figma画像、home.css、FAQ/ABOUT/FEATURE/VOICE/下部CTA | 説明とセクション順、Figmaの主要視覚意図、既存機能の公開状態 |
 | D | 追加単体テスト、画面・回帰・性能検証、PRレビュー記録 | 既存のCI/CD、新規ステージング・DB・APIなし。本番反映は別承認 |
@@ -31,6 +31,7 @@
 | Controllers/HomeController.cs | Index(): IActionResult | 既存サービスで1回FPリンク取得→同じ結果でFeatures生成→View |
 | ViewComponents/FooterFeaturesViewComponent.cs | FooterFeaturesViewComponent : ViewComponent、Invoke(): IViewComponentResult | コンストラクターでIAffiliateLinkServiceを受け、FP有無と共通FactoryでフッターのVMを生成 |
 | Application/Factories/AffiliateLinkViewModelFactory.cs | Create(AffiliateLinkOptions): AffiliateLinkViewModel? | 既存の広告設定の安全性・既定値補完。公開シグネチャは不変 |
+| Application/Services/AffiliateLinkService.cs | GetFpConsultationLink(): AffiliateLinkViewModel? | IOptions.Valueの取得時のバインド失敗を限定的に処理。既存interfaceとコンストラクターの契約は維持。FP以外のページに失敗を波及させない |
 | ViewModels/Shared/ExternalTrackingViewModel.cs | sealed class ExternalTrackingViewModel、IsEnabled: bool { get; init; } | LayoutとトップのPartialに渡す共通表示フラグ |
 | Application/Factories/ExternalTrackingViewModelFactory.cs | static Create(bool isProduction, string? configuredEnabled): ExternalTrackingViewModel | 環境と生の設定値から許可フラグを純粋に生成 |
 | Program.cs | DI登録 | 起動時に上のFactoryで生成した変更不能な表示VMをSingletonとして登録。Viewから設定を直接参照させない |
@@ -61,7 +62,7 @@
 | 5 | articles | お役立ち記事 | お金の知識をわかりやすく解説 | feature-articles.svg | Articles / Index / null | true |
 | 6 | fp-consultation | FP相談 | お金のプロに無料で相談できる（無料範囲は確認待ち） | feature-fp.svg | 利用可: Home / Index / fp-consultation、不可: 全null | fpLinkAvailable |
 
-表のController/Action/Fragmentは内部ナビ専用。FPカードの外部広告href・rel・ピクセル・PRは従来どおりHomeIndexViewModel.FpConsultationLinkから取得し、この共通VMへ複製しない。Figmaのカード本文は提供予定機能の説明として使い、必ず準備中状態と併記する。
+表のController/Action/Fragmentは内部ナビ専用。FPカードの外部広告href・rel・ピクセル・PRは従来どおりHomeIndexViewModel.FpConsultationLinkから取得し、この共通VMへ複製しない。準備中のカードのFigma本文は提供予定機能の説明として使い、必ず準備中状態と併記する。
 
 ### 2.3 データの流れ・呼び出し契約
 
@@ -81,7 +82,9 @@ GET Home/Index
     Components/FooterFeatures/Default.cshtml (IReadOnlyList<SiteFeatureViewModel>)
 ```
 
-Homeでカード/フッターの取得が2回になるが、現行ServiceはIOptionsから設定を読むだけ（広告先・APIへ通信なし）。同じDIスコープ・既存設定を利用する。誤った一時データや広告値をキャッシュしない。エラー画面も含む共通Layoutで動くよう、null/不正なURLは例外でなく利用不可として扱う。FP非利用時も5件の機能、告知、法的リンクを表示する。
+Homeでカード/フッターの取得が2回になるが、現行ServiceはIOptionsから設定を読むだけ（広告先・APIへ通信なし）。同じDIスコープ・既存設定を利用する。誤った一時データや広告値をキャッシュしない。エラー画面も含む共通Layoutで動くよう、null/不正なURLは例外でなく利用不可として扱う。FP非利用時も6カード/6項目の表示を維持し、FPだけ準備中、他の5件の状態、告知、法的リンクを維持する。
+
+**設定バインド例外の波及防止:** 現行AffiliateLinkServiceのコンストラクターはIOptions.Valueを直ちに取得している。AffiliateLinkOptions.IsSponsoredはbool?のため例えば不正な文字列を設定すると、Factoryに入る前にOptionsのバインドが失敗し得る。フッターからの解決を追加すると既存のシミュレーター、記事、問い合わせ、エラー画面にも波及する。既存ServiceのコンストラクターではIOptionsオブジェクトだけを保持し、GetFpConsultationLink内で.Valueを取り出す処理だけをtry/catchする。設定の型変換等によるInvalidOperationException（OptionsValidationExceptionが発生する場合も同様）を安全側のnullに変換し、FpConsultation設定そのものがnullでもnullを返す。Factoryを呼び出す処理・他機能の例外を一括して握り潰さない。設定値やURL、バインド例外オブジェクト全体をログへ出力しない。必要な診断は値を含まない定型情報に限定。現在のService interface、Options型、正常時のFactory委譲・戻り値を維持する。UT-ASとUI-06/REG-05で検証する。
 
 ### 2.4 広告リンク形式検証とrel
 
@@ -124,11 +127,13 @@ isEnabled = isProduction && bool.TryParse(configuredEnabled, out enabled) && ena
 
 | 項目 | 許可false | 許可true（Productionかつ明示trueのみ） |
 | --- | --- | --- |
-| LayoutのGTM script | DOMなし | 既存IDのscript1個、既存処理維持 |
-| LayoutのGTM noscript | DOMなし | 既存iframe1個 |
+| LayoutのGTM script | 初期HTMLも実行時追加DOMもなし | 初期HTMLに既存IDを使うインラインローダー1個、JS有効時の動的読込処理を維持 |
+| LayoutのGTM noscript | HTML/JS無効時DOMともなし | 初期HTMLに既存noscriptマークアップ1個、JS無効時にiframe1個 |
 | FPピクセル | DOMなし | 有効な広告・有効なピクセル時、トップに1個 |
 | カード/フッターの可用性 | FP VMから判定 | 同じ |
 | CTA位置属性 | 出力 | 同じ（タグを新規送信しない） |
+
+現行_Layout.cshtmlではGTMコメントとscriptの間に `@await RenderSectionAsync("Styles", required: false)` がある。計測許可のifはインラインローダーとbodyのGTM noscriptだけをそれぞれ囲い、RenderSectionAsync("Styles")は必ず条件外・既存のhead内で1回実行する。Scriptsセクション、importmap、Bootstrap/site.css、LifePlan.styles.css、ページ固有CSS、既存script/メタを計測フラグで抑止しない。計測無効・有効の双方で非計測用HTML/CSSの契約が同じであることをUI-08/09で確認する。
 
 ## 3. Razorの画面詳細
 
@@ -289,7 +294,7 @@ Figmaのデザイン正本から、権利確認済みの元素材をノード単
 | 103:914 | worry-couple.svg | 80×80、夫婦 |
 | 103:946 | worry-retirement.svg | 80×80、老後 |
 | 103:1031 | feature-life-plan.svg | 120×120 |
-| 103:1057 + 103:1106 | feature-expense.svg | 2つの元絵の既存の重なりを維持。Figmaから一括書き出しできない場合、元2素材を個別保存し、親枠内のローカルな合成レイアウトで同じ見た目を保持 |
+| 103:1057 + 103:1106 | feature-expense.svg | 2つの元絵の既存の重なりを維持した許諾済み合成アセット1枚を優先する。1枚に書き出せない場合は、元2素材を個別に使用する必要があるので、実装C開始前に表示データの契約（例: 画像パスの読み取り専用リスト、単一画像の機能は1件、支出チェックのみ2件）、パスと局所的な合成構成、SF-07/UI-01/PERF-01を詳細設計へ確定してから実装する。Razorに場当たり的な別経路・仮素材を直書きしない |
 | 103:1117 | feature-housework.svg | 120×120 |
 | 103:1164 | feature-wedding.svg | 120×120 |
 | 103:1187 | feature-articles.svg | 120×120 |
@@ -307,14 +312,14 @@ Figmaのデザイン正本から、権利確認済みの元素材をノード単
 | --- | --- | --- |
 | DD-01 | branch / 既存コード / 見た目の基準 | 最新developを取得・設計文書を含めて実装ブランチを作成。別ラインの開発基盤変更と競合確認。旧版を安全な検証設定で記録 |
 | DD-02 | site.css、articles.css、life-plan.css、contact.css、privacy.css、必要時 _Layout.cshtml.css | A: 色役割の分離・共通操作を変更、不要な全面置換を防ぐ。候補の合意、T-08/09、ガイドラインは実装値確定後 |
-| DD-03 | AffiliateLinkViewModelFactory、対応テスト | B1: URL・rel・PR/pixel、既存契約保持。UT-AF |
-| DD-04 | ExternalTrackingViewModel、ExternalTrackingViewModelFactory、Program.cs、appsettings.json / Development.json、対応テスト、LayoutのGTM条件、現行Indexのpixel条件 | B1: 既定無効の表示フラグ・広告テスト安全経路。UT-TR、T-06。実環境変更なし |
+| DD-03 | AffiliateLinkViewModelFactory、AffiliateLinkService、対応テスト | B1: URL・rel・PR/pixel、設定バインド例外の局所対処、既存契約保持。UT-AF/AS |
+| DD-04 | ExternalTrackingViewModel、ExternalTrackingViewModelFactory、Program.cs、appsettings.json / Development.json、対応テスト、LayoutのGTM条件、現行Indexのpixel条件 | B1: 既定無効の表示フラグ・広告テスト安全経路、Stylesを条件外に保持。UT-TR、T-06。実環境変更なし |
 | DD-05 | SiteFeatureViewModel、SiteFeatureViewModelFactory、HomeIndexViewModel、HomeController、対応テスト | B2: 6機能順・公開状態・ルートの共通化。UT-SF。DD-03 |
 | DD-06 | ViewComponents/FooterFeaturesViewComponent、Views/Shared/Components/FooterFeatures/Default.cshtml、_Layout.cshtml、site.css、旧IndexのID/CTA属性 | B2: ナビ/開閉/フッター、旧トップにもアンカー、モバイルCTA。DD-05、T-03/04/06 |
 | DD-07 | wwwroot/images/home/ とアセット参照 | C: Figma権利確認・書き出し・静的保存。OI-07 |
 | DD-08 | Home/Index、_FeatureCards、_TrustSections、_Faq、home.css | C: 主要セクション・CTA・公開状態・SEO、Figma比較。DD-02～07、OI-01～06（承認前に未確定コピーを公開しない） |
 | DD-09 | docs/common/ui-implementation-guidelines.md | A/C: 確定した色の用途とトークン例のみ更新 |
-| DD-10 | LifePlan.Tests/Application/Factories/、画面確認・レビュー | D: 追加の期待値付き単体・全既存テスト、PC/SP/画面回帰、Figma/性能、独立レビュー。T-01～13を記録 |
+| DD-10 | LifePlan.Tests/Application/Factories/、LifePlan.Tests/Application/Services/、画面確認・レビュー | D: 追加の期待値付き単体・全既存テスト、PC/SP/画面回帰、Figma/性能、独立レビュー。T-01～13を記録 |
 | DD-11 | PR説明・リリース前チェック | OI-01～12、正式コピー/アセット/本番広告設定/計測許可の確認、master/CD別承認。今回の設計コミットではPR/本番操作なし |
 
 設計上の変更候補にないDomain、Mapper・Validator/Normalizer、計算ロジック・入力項目、DB/API、外部メール送信、CI/CD、依存パッケージは変更しない。追加UI用JS・E2E基盤も今回必須としない。独立した開発基盤改善に取り込める自動UIテスト候補は、別ラインと重複を避けて提案する。
@@ -331,3 +336,23 @@ Figmaのデザイン正本から、権利確認済みの元素材をノード単
 | OI-11、12 | AzureのFP正規URL/rel、Production環境とTracking__Enabled=true。確認せずリリースしない |
 
 詳細設計上、機能要件・公開状態への新規変更はない。実績や無料表記の確認結果で要件に変更が必要な場合は、ユーザー了承後に正本を更新する。実装開始は詳細設計確認後とし、A/Bは素材や未確認コピーの確定を待たずに作業できる。Cの本番利用は確認事項の解消・素材取得が条件。設計段階の判断（トークン候補、計測VMのクラス名/配置など）は、既存規約と公開仕様を満たす範囲で実装時修正可。検証計画は別紙。
+
+## 8. 独立レビュー結果と改訂履歴
+
+独立レビュアーがコミット `58c02a92c07c01be80d5647d9f21ff6aa75f7079` の本書v0.1、詳細テスト計画v0.1を要件、基本設計、既存Razor/C#、テスト、リポジトリ規約と照合した。判定: 下記の高・中の指摘を反映すれば実装着手可能。既存の固定機能順、公開状態、内部ルート、責務分離および範囲は妥当。Figma実素材と利用許諾、公開コピー、Azureの設定は未確認であり、引き続きリリース条件。
+
+| ID | 重要度 | 指摘 | v0.2での対処と検証 |
+| --- | --- | --- | --- |
+| DDR-01 | 高 | 共通フッターが既存Serviceを解決するため、不正な設定型（IsSponsored=非bool等）のOptionsバインド例外が他ページに波及し得る | ServiceのValue取得を限定的に保護しFPだけ利用不可へ。2.3、DD-03、UT-AS、UI-06/REG-05 |
+| DDR-02 | 中 | _Layout.cshtmlのGTMローダー前にRenderSectionAsync("Styles")があり、計測抑止時のCSS欠落/Razor例外を誘発し得る | Stylesセクションは条件外で常に1回、GTMとpixelだけ条件出力。2.5、DD-04、UI-08/09 |
+| DDR-03 | 中 | 非Productionで明示trueの統合確認と、JS有効/無効で異なるGTM/noscript DOMの判定が不明確 | 初期HTML、動的script、JS無効時のiframeを分け、環境ごとの明示true/false等を確認。2.5、UI-08/09 |
+| DDR-04 | 低 | 正常広告・IsSponsored=true/未指定のPR表示、広告告知・URL保持の画面確認が不足 | UI-06の肯定/否定両側の期待値を具体化 |
+| DDR-05 | 低 | AC-11の正常な静的資材のロード/予期しないJSエラーがないことの明示不足 | UI-02/08/09/PERF-01、REGで一般合格条件を確認。意図的な外部通信遮断のエラーと区別 |
+| DDR-06 | 低 | 元2素材を用いる支出チェックの代替書き出し時にImagePath1本の契約と不整合が生じ得る | 合成1枚を優先。別々に利用する必要がある場合はアセット着手前の契約・構成・テスト確定を条件化。5、OI-07 |
+
+| 版 | 内容 |
+| --- | --- |
+| v0.1 | 詳細設計、11作業タスク、検証計画の初版。 |
+| v0.2 | 独立レビュー6件の反映。既存機能へ波及する設定不良と計測条件によるCSS欠落を局所対処し、正常・異常時の検証と画像データ契約を明確化。画面の要件、Figmaの主要意図は変更しない。 |
+
+設計への指摘反映のみ完了。独立レビュー時点と本改訂時点でビルド、実行テスト、画像取得、ソースコード修正・Azure操作・PR/デプロイは未実施。
