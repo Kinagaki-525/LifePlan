@@ -30,7 +30,6 @@ jobs:
       Smtp__User: ''
       Smtp__Password: ''
       Smtp__ToAddress: ''
-      POC_OUTPUT: ${{ runner.temp }}/poc-output
 
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +54,7 @@ jobs:
       - name: Capture local-only UI
         shell: bash
         run: |
+          export POC_OUTPUT="$RUNNER_TEMP/poc-output"
           mkdir -p "$POC_OUTPUT"
           dotnet run --project LifePlan/LifePlan.csproj -c Release --no-build --no-launch-profile --urls http://127.0.0.1:5250 > "$RUNNER_TEMP/poc-server.log" 2>&1 &
           server_pid=$!
