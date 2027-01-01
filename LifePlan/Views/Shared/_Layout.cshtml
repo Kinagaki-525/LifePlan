@@ -1,4 +1,6 @@
 @inject LifePlan.ViewModels.Shared.ExternalTrackingViewModel ExternalTracking
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostingEnvironment
+@{ var isPoc = string.Equals(HostingEnvironment.EnvironmentName, "Poc", StringComparison.OrdinalIgnoreCase); }
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -9,11 +11,15 @@
     {
         <meta name="description" content="@description" />
     }
-    @if (ViewData["Robots"] is string robots && !string.IsNullOrWhiteSpace(robots))
+    @if (isPoc)
+    {
+        <meta name="robots" content="noindex,nofollow,noarchive" />
+    }
+    else if (ViewData["Robots"] is string robots && !string.IsNullOrWhiteSpace(robots))
     {
         <meta name="robots" content="@robots" />
     }
-    @if (ViewData["CanonicalUrl"] is string canonicalUrl && !string.IsNullOrWhiteSpace(canonicalUrl))
+    @if (!isPoc && ViewData["CanonicalUrl"] is string canonicalUrl && !string.IsNullOrWhiteSpace(canonicalUrl))
     {
         <link rel="canonical" href="@canonicalUrl" />
     }

@@ -1,4 +1,5 @@
 @model HomeIndexViewModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostingEnvironment
 
 @{
     ViewData["Title"] = "カップル・夫婦向けライフプラン＆家計管理アプリ";
@@ -15,6 +16,8 @@
 }
 
 @* 構造化データ (JSON-LD) *@
+@if (!string.Equals(HostingEnvironment.EnvironmentName, "Poc", StringComparison.OrdinalIgnoreCase))
+{
 <script type="application/ld+json">
     {
     "@@context": "https://schema.org",
@@ -30,6 +33,7 @@
     }
     }
 </script>
+}
 
 <section class="top-page" aria-label="ふたりの家計 トップページ">
     <p class="top-affiliate-notice">※当サイトはアフィリエイト広告を利用しています</p>

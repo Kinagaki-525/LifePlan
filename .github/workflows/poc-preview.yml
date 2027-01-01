@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      ASPNETCORE_ENVIRONMENT: Staging
-      DOTNET_ENVIRONMENT: Staging
+      ASPNETCORE_ENVIRONMENT: Poc
+      DOTNET_ENVIRONMENT: Poc
       Tracking__Enabled: 'false'
       AffiliateLinks__FpConsultation__Url: 'https://example.invalid/fp?ref=poc'
       AffiliateLinks__FpConsultation__TrackingPixelUrl: 'https://example.invalid/pixel.gif'
@@ -70,6 +70,10 @@ jobs:
             sleep 1
           done
           test "$ready" = true || { cat "$RUNNER_TEMP/poc-server.log"; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5250/Articles)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5250/Contact)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:5250/LifePlan)" = 403
+          curl -sI http://127.0.0.1:5250/ | grep -qi '^x-robots-tag: noindex'
           NODE_PATH="$RUNNER_TEMP/poc-browser/node_modules" node scripts/poc/capture.cjs || { tail -n 100 "$RUNNER_TEMP/poc-server.log"; exit 1; }
       - name: Save snapshots and diagnostic report
         if: always()

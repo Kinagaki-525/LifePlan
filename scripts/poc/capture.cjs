@@ -81,8 +81,11 @@ async function capture(browser, viewport) {
     }
     await page.locator('.top-page').waitFor({ state: 'visible' });
     const initialHtml = await response.text();
+    if (!response.headers()['x-robots-tag']?.includes('noindex') || !initialHtml.includes('noindex,nofollow,noarchive') || initialHtml.includes('rel="canonical"')) {
+      throw new Error('PoC indexing protections missing');
+    }
     if (initialHtml.includes('googletagmanager.com') || initialHtml.includes('feature-card__tracking-pixel')) {
-      throw new Error('External tracking markup was emitted in Staging');
+      throw new Error('External tracking markup was emitted in Poc');
     }
     const ids = await page.locator('#features .feature-card').evaluateAll(cards => cards.map(card => card.id));
     if (ids.join(',') !== 'life-plan,expense-check,housework,wedding,articles,fp-consultation') {
