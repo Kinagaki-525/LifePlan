@@ -1,0 +1,19 @@
+@model IReadOnlyList<LifePlan.ViewModels.Shared.SiteFeatureViewModel>
+
+<ul class="app-footer__links">
+    @foreach (var feature in Model)
+    {
+        <li>
+            @if (feature.IsAvailable)
+            {
+                <a asp-area="" asp-controller="@feature.Controller" asp-action="@feature.Action"
+                   asp-fragment="@feature.Fragment"
+                   data-cta-position="@(feature.Id == "life-plan" ? "footer" : null)">@feature.Title</a>
+            }
+            else
+            {
+                <span>@(feature.Title)（準備中）</span>
+            }
+        </li>
+    }
+</ul>

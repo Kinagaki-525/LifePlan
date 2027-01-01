@@ -1,3 +1,4 @@
+using LifePlan.Application.Factories;
 using LifePlan.Application.Interfaces;
 using LifePlan.Application.Options;
 using LifePlan.Application.Services;
@@ -11,6 +12,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews(options => options.ConfigureLifePlanModelBindingMessages());
+builder.Services.AddSingleton(ExternalTrackingViewModelFactory.Create(
+    builder.Environment.IsProduction(), builder.Configuration["Tracking:Enabled"]));
 builder.Services.Configure<AffiliateLinksOptions>(builder.Configuration.GetSection(AffiliateLinksOptions.SectionName));
 builder.Services.Configure<MicroCmsOptions>(builder.Configuration.GetSection(MicroCmsOptions.SectionName));
 builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection(SmtpSettings.SectionName));

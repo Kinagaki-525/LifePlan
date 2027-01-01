@@ -61,5 +61,44 @@ namespace LifePlan.Tests.Application.Factories
             Assert.NotNull(link);
             Assert.True(link.IsSponsored);
         }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("http://example.invalid/fp")]
+        [InlineData("//example.invalid/fp")]
+        [InlineData("javascript:alert(1)")]
+        [InlineData("https://")]
+        [InlineData("https://example.invalid/a b")]
+        [InlineData("https://example.invalid/a\rb")]
+        [InlineData("https://example.invalid\\x")]
+        [InlineData("https://user@example.invalid/")]
+        [InlineData("https://example.invalid/%ZZ")]
+        public void Create_RejectsUnsafeOrMalformedUrl(string? url)
+        {
+            Assert.Null(AffiliateLinkViewModelFactory.Create(new AffiliateLinkOptions { Url = url }));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("http://example.invalid/pixel")]
+        [InlineData("https://example.invalid/%ZZ")]
+        public void Create_OmitsInvalidPixelAndPreservesLink(string? pixel)
+        {
+            const string url = "https://example.invalid/fp?ref=test&x=%2F&y=a%2Bb";
+            var link = AffiliateLinkViewModelFactory.Create(new AffiliateLinkOptions
+            {
+                Url = " " + url + " ",
+                TrackingPixelUrl = pixel,
+                IsSponsored = false,
+                Rel = "sponsored OPENER nofollow\tNOFOLLOW noreferrer"
+            });
+            Assert.NotNull(link);
+            Assert.Equal(url, link.Url);
+            Assert.Null(link.TrackingPixelUrl);
+            Assert.False(link.HasTrackingPixel);
+            Assert.False(link.IsSponsored);
+            Assert.Equal("sponsored nofollow noreferrer noopener", link.Rel);
+        }
     }
 }

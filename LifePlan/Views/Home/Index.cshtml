@@ -44,7 +44,7 @@
             <p class="top-hero__lead">婚約〜子育てまでのお金を</p>
             <p class="top-hero__lead">一緒に考えるカップル・夫婦向けアプリ</p>  @* ← キーワード追加 *@
             <a class="app-button app-button--primary top-hero__cta"
-                   asp-controller="LifePlan" asp-action="Index"
+                   asp-controller="LifePlan" asp-action="Index" data-cta-position="hero"
                    aria-label="無料でライフプランを作成する">
                 ▶ 無料でライフプランを作る
             </a>
@@ -63,77 +63,6 @@
         </div>
     </section>
 
-    <section class="top-features" aria-labelledby="features-heading">
-        <div class="top-features__inner">
-            <h2 id="features-heading" class="top-section-title">できること</h2>  @* ← h2見出し追加（SEO・アクセシビリティ向上）*@
-            <ul class="top-features__grid" role="list">
-                <li>
-                    <article class="feature-card">
-                        <h3 class="feature-card__title">ライフプランシミュレーション</h3>
-                        <p class="feature-card__text">収入・支出・イベントを入力して将来を可視化</p>
-                        <a class="app-button app-button--primary feature-card__button"
-                           asp-controller="LifePlan" asp-action="Index"
-                           aria-label="ライフプランシミュレーションを使ってみる">使ってみる</a>
-                    </article>
-                </li>
-                <li>
-                    <article class="feature-card">
-                        <h3 class="feature-card__title">毎月の支出チェック</h3>
-                        <p class="feature-card__text">毎月の収支を記録してムダを見つけよう</p>
-                        <span class="feature-card__coming" aria-label="準備中">Coming Soon...</span>
-                    </article>
-                </li>
-                <li>
-                    <article class="feature-card">
-                        <h3 class="feature-card__title">家事分担管理シート</h3>
-                        <p class="feature-card__text">家事の見える化で公平に管理</p>
-                        <span class="feature-card__coming" aria-label="準備中">Coming Soon...</span>
-                    </article>
-                </li>
-                <li>
-                    <article class="feature-card">
-                        <h3 class="feature-card__title">結婚式準備リスト</h3>
-                        <p class="feature-card__text">式場選びから当日までを漏れなく管理</p>
-                        <span class="feature-card__coming" aria-label="準備中">Coming Soon...</span>
-                    </article>
-                </li>
-                <li>
-                    <article class="feature-card">
-                        <h3 class="feature-card__title">お役立ち記事</h3>
-                        <p class="feature-card__text">お金の知識をわかりやすく解説</p>
-                        <a class="app-button app-button--primary feature-card__button"
-                           asp-controller="Articles" asp-action="Index"
-                           aria-label="お役立ち記事を使ってみる">使ってみる</a>
-                    </article>
-                </li>
-                <li>
-                    <article class="feature-card">
-                        <h3 class="feature-card__title">FP相談</h3>
-                        <p class="feature-card__text">お金のプロに無料で相談できる</p>
-                        @if (Model.FpConsultationLink is { } fpConsultationLink)
-                        {
-                            <a class="app-button app-button--primary feature-card__button"
-                               href="@fpConsultationLink.Url"
-                               target="_blank"
-                               rel="@fpConsultationLink.Rel"
-                               aria-label="FP相談を使ってみる">使ってみる</a>
-                            @if (fpConsultationLink.IsSponsored)
-                            {
-                                <span class="feature-card__pr" aria-label="広告">PR</span>
-                            }
-                            @if (fpConsultationLink.HasTrackingPixel)
-                            {
-                                <img class="feature-card__tracking-pixel" src="@fpConsultationLink.TrackingPixelUrl" alt="">
-                            }
-                        }
-                        else
-                        {
-                            <span class="feature-card__coming" aria-label="準備中">Coming Soon...</span>
-                        }
-                    </article>
-                </li>
-            </ul>
-        </div>
-    </section>
+    <partial name="_FeatureCards" model="Model" />
 
 </section>

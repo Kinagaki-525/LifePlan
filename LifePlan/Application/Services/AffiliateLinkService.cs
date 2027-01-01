@@ -8,16 +8,32 @@ namespace LifePlan.Application.Services
 {
     public class AffiliateLinkService : IAffiliateLinkService
     {
-        private readonly AffiliateLinksOptions options;
+        private readonly IOptions<AffiliateLinksOptions> options;
 
         public AffiliateLinkService(IOptions<AffiliateLinksOptions> options)
         {
-            this.options = options.Value;
+            this.options = options;
         }
 
         public AffiliateLinkViewModel? GetFpConsultationLink()
         {
-            return AffiliateLinkViewModelFactory.Create(options.FpConsultation);
+            AffiliateLinksOptions configured;
+            try
+            {
+                configured = options.Value;
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
+            catch (OptionsValidationException)
+            {
+                return null;
+            }
+
+            return configured.FpConsultation is { } link
+                ? AffiliateLinkViewModelFactory.Create(link)
+                : null;
         }
     }
 }

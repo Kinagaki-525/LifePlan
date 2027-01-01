@@ -1,3 +1,4 @@
+using LifePlan.Application.Factories;
 using LifePlan.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using LifePlan.Models;
@@ -17,9 +18,11 @@ namespace LifePlan.Controllers
 
         public IActionResult Index()
         {
+            var fpLink = affiliateLinkService.GetFpConsultationLink();
             return View(new HomeIndexViewModel
             {
-                FpConsultationLink = affiliateLinkService.GetFpConsultationLink()
+                FpConsultationLink = fpLink,
+                Features = SiteFeatureViewModelFactory.Create(fpLink is not null)
             });
         }
 

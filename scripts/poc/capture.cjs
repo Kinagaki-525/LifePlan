@@ -80,6 +80,50 @@ async function capture(browser, viewport) {
       throw new Error('Home page did not return a local HTTP 200');
     }
     await page.locator('.top-page').waitFor({ state: 'visible' });
+    const initialHtml = await response.text();
+    if (initialHtml.includes('googletagmanager.com') || initialHtml.includes('feature-card__tracking-pixel')) {
+      throw new Error('External tracking markup was emitted in Staging');
+    }
+    const ids = await page.locator('#features .feature-card').evaluateAll(cards => cards.map(card => card.id));
+    if (ids.join(',') !== 'life-plan,expense-check,housework,wedding,articles,fp-consultation') {
+      throw new Error('Unexpected feature IDs or order: ' + ids.join(','));
+    }
+    for (const id of ['expense-check', 'housework', 'wedding']) {
+      if (await page.locator('#' + id + ' a').count()) {
+        throw new Error('Unreleased feature has an active link: ' + id);
+      }
+    }
+    if (await page.locator('.app-footer__links > li').count() !== 6 ||
+        await page.locator('.app-footer__links a').count() !== 3) {
+      throw new Error('Footer feature availability differs from the dummy FP scenario');
+    }
+    const fpHref = await page.locator('#fp-consultation a').getAttribute('href');
+    const fpRel = await page.locator('#fp-consultation a').getAttribute('rel');
+    if (fpHref !== 'https://example.invalid/fp?ref=poc' ||
+        !fpRel?.split(/\s+/).includes('noopener') ||
+        await page.locator('#fp-consultation .feature-card__pr').count() !== 1) {
+      throw new Error('Dummy FP link contract changed');
+    }
+    const nav = page.locator('#appHeaderMenu');
+    const toggle = page.locator('.app-header__nav .navbar-toggler');
+    const anchors = await nav.locator('a').evaluateAll(links => links.map(link => new URL(link.href).hash));
+    if (!anchors.includes('#features') || !anchors.includes('#fp-consultation')) {
+      throw new Error('Internal feature navigation missing');
+    }
+    if (viewport.width < 992) {
+      await nav.waitFor({ state: 'hidden' });
+      await toggle.click();
+      await nav.waitFor({ state: 'visible' });
+      if (await toggle.getAttribute('aria-expanded') !== 'true' ||
+          !(await nav.locator('[data-cta-position="header"]').isVisible())) {
+        throw new Error('Mobile menu did not expose CTA and expanded state');
+      }
+      await toggle.click();
+      await nav.waitFor({ state: 'hidden' });
+    } else if (!(await nav.isVisible()) || await toggle.isVisible()) {
+      throw new Error('Desktop navigation is not visible');
+    }
+    result.navigationAndTracking = 'passed';
     await page.evaluate(async () => {
       await document.fonts.ready;
       // Bring lazy images into view before capturing the full page.
@@ -134,10 +178,11 @@ async function main() {
   }, null, 2) + '\n');
   console.log(JSON.stringify(results, null, 2));
   if (results.some(r => r.captureError || r.localErrors.length ||
-      r.pageErrors.length || r.consoleErrors.length || r.localImageFailures?.length)) {
+      r.pageErrors.length || r.consoleErrors.length || r.localImageFailures?.length ||
+      r.blockedExternalOrigins.length || r.horizontalOverflow)) {
     process.exitCode = 1;
   }
-  // Overflow is recorded as baseline evidence, not passed off as an acceptance test.
+  // This only checks the technical PoC top page; not design fidelity or full release acceptance.
 }
 
 main().catch(error => {

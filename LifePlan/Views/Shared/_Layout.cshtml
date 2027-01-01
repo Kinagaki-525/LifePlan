@@ -1,3 +1,4 @@
+@inject LifePlan.ViewModels.Shared.ExternalTrackingViewModel ExternalTracking
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -43,36 +44,50 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/LifePlan.styles.css" asp-append-version="true" />
 
-    <!-- Google Tag Manager -->
     @await RenderSectionAsync("Styles", required: false)
-    <script>
-        (function (window, document, tagName, dataLayerName, containerId) {
-            window[dataLayerName] = window[dataLayerName] || [];
-            window[dataLayerName].push({
-                'gtm.start': new Date().getTime(),
-                event: 'gtm.js'
-            });
+    <noscript>
+        <style>
+            @@media (max-width: 991.98px) {
+                #appHeaderMenu { display: block !important; }
+                .app-header__nav .navbar-toggler { display: none; }
+            }
+        </style>
+    </noscript>
+    @if (ExternalTracking.IsEnabled)
+    {
+        <!-- Google Tag Manager -->
+        <script>
+            (function (window, document, tagName, dataLayerName, containerId) {
+                window[dataLayerName] = window[dataLayerName] || [];
+                window[dataLayerName].push({
+                    'gtm.start': new Date().getTime(),
+                    event: 'gtm.js'
+                });
 
-            var firstScript = document.getElementsByTagName(tagName)[0];
-            var gtmScript = document.createElement(tagName);
-            var dataLayerQuery = dataLayerName !== 'dataLayer' ? '&l=' + dataLayerName : '';
+                var firstScript = document.getElementsByTagName(tagName)[0];
+                var gtmScript = document.createElement(tagName);
+                var dataLayerQuery = dataLayerName !== 'dataLayer' ? '&l=' + dataLayerName : '';
 
-            gtmScript.async = true;
-            gtmScript.src = 'https://www.googletagmanager.com/gtm.js?id=' + containerId + dataLayerQuery;
-            firstScript.parentNode.insertBefore(gtmScript, firstScript);
-        })(window, document, 'script', 'dataLayer', 'GTM-MW9PVDB6');
-    </script>
-    <!-- End Google Tag Manager -->
+                gtmScript.async = true;
+                gtmScript.src = 'https://www.googletagmanager.com/gtm.js?id=' + containerId + dataLayerQuery;
+                firstScript.parentNode.insertBefore(gtmScript, firstScript);
+            })(window, document, 'script', 'dataLayer', 'GTM-MW9PVDB6');
+        </script>
+        <!-- End Google Tag Manager -->
+    }
 </head>
 <body>
-    <!-- Google Tag Manager (noscript) -->
-    <noscript>
-        <iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MW9PVDB6"
-                height="0"
-                width="0"
-                style="display:none;visibility:hidden"></iframe>
-    </noscript>
-    <!-- End Google Tag Manager (noscript) -->
+    @if (ExternalTracking.IsEnabled)
+    {
+        <!-- Google Tag Manager (noscript) -->
+        <noscript>
+            <iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MW9PVDB6"
+                    height="0"
+                    width="0"
+                    style="display:none;visibility:hidden"></iframe>
+        </noscript>
+        <!-- End Google Tag Manager (noscript) -->
+    }
     @{
         var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
         var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
@@ -81,14 +96,21 @@
         var isArticlesPage = string.Equals(currentController, "Articles", StringComparison.OrdinalIgnoreCase);
     }
     <header class="app-header">
-        <nav class="navbar navbar-expand navbar-light app-header__nav">
+        <nav class="navbar navbar-expand-lg navbar-light app-header__nav" aria-label="メインメニュー">
             <div class="container-fluid app-header__container">
                 <a class="app-brand" asp-area="" asp-controller="Home" asp-action="Index">
                     <span class="app-brand__name">ふたりの家計</span>
                     <span class="app-brand__tagline">おかねのことを、ふたりで。</span>
                 </a>
-                <div class="navbar-collapse app-header__menu">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#appHeaderMenu" aria-controls="appHeaderMenu" aria-expanded="false" aria-label="メニュー">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse app-header__menu" id="appHeaderMenu">
                     <ul class="navbar-nav app-header__links">
+                        <li class="nav-item">
+                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index" asp-fragment="features">機能一覧</a>
+                        </li>
                         <li class="nav-item">
                             <a class="nav-link @(isArticlesPage ? "active" : "")"
                                asp-area=""
@@ -96,19 +118,13 @@
                                asp-action="Index"
                                aria-current="@(isArticlesPage ? "page" : null)">記事</a>
                         </li>
-                        @* TODO: 公開時にコメントアウトを削除 *@
-                        @*
                         <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">機能一覧</a>
+                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index" asp-fragment="fp-consultation">FP相談</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Privacy">FP相談</a>
-                        </li>
-                        *@
                     </ul>
                     @if (isTopPage)
                     {
-                        <a class="app-button app-button--primary app-header__cta" asp-area="" asp-controller="LifePlan" asp-action="Index">無料で始める</a>
+                        <a class="app-button app-button--primary app-header__cta" asp-area="" asp-controller="LifePlan" asp-action="Index" data-cta-position="header">無料で始める</a>
                     }
                 </div>
             </div>
@@ -127,17 +143,7 @@
                     <span class="app-brand__name">ふたりの家計</span>
                     <span class="app-brand__tagline">おかねのことを、ふたりで。</span>
                 </div>
-                @* TODO: 公開時にコメントアウトを削除 *@
-                @*
-                <ul class="app-footer__links">
-                    <li><a asp-area="" asp-controller="LifePlan" asp-action="Index">ライフプランシミュレーション</a></li>
-                    <li><a asp-area="" asp-controller="Home" asp-action="Privacy">毎月の支出チェック</a></li>
-                    <li><a asp-area="" asp-controller="Home" asp-action="Privacy">家事分担管理シート</a></li>
-                    <li><a asp-area="" asp-controller="Home" asp-action="Privacy">結婚式準備リスト</a></li>
-                    <li><a asp-area="" asp-controller="Articles" asp-action="Index">お役立ち記事</a></li>
-                    <li><a asp-area="" asp-controller="Home" asp-action="Privacy">FP相談</a></li>
-                </ul>
-                *@
+                @await Component.InvokeAsync("FooterFeatures")
             </div>
             <div class="app-footer__bottom">
                 <span>&copy;2026ふたりの家計</span>
