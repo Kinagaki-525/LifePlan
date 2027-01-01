@@ -45,6 +45,7 @@ jobs:
         run: |
           dotnet restore LifePlan.slnx
           dotnet build LifePlan.slnx -c Release -m:1 --no-restore
+          dotnet publish LifePlan/LifePlan.csproj -c Release --no-build -o "$RUNNER_TEMP/poc-publish"
       - name: Prepare temporary browser dependencies
         run: |
           mkdir -p "$RUNNER_TEMP/poc-browser"
@@ -56,7 +57,7 @@ jobs:
         run: |
           export POC_OUTPUT="$RUNNER_TEMP/poc-output"
           mkdir -p "$POC_OUTPUT"
-          dotnet run --project LifePlan/LifePlan.csproj -c Release --no-build --no-launch-profile --urls http://127.0.0.1:5250 > "$RUNNER_TEMP/poc-server.log" 2>&1 &
+          (cd "$RUNNER_TEMP/poc-publish" && exec dotnet LifePlan.dll --urls http://127.0.0.1:5250) > "$RUNNER_TEMP/poc-server.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           ready=false
@@ -68,7 +69,7 @@ jobs:
             sleep 1
           done
           test "$ready" = true || { cat "$RUNNER_TEMP/poc-server.log"; exit 1; }
-          NODE_PATH="$RUNNER_TEMP/poc-browser/node_modules" node scripts/poc/capture.cjs
+          NODE_PATH="$RUNNER_TEMP/poc-browser/node_modules" node scripts/poc/capture.cjs || { tail -n 100 "$RUNNER_TEMP/poc-server.log"; exit 1; }
       - name: Save snapshots and diagnostic report
         if: always()
         uses: actions/upload-artifact@v4

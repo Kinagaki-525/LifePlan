@@ -27,7 +27,7 @@
 
 - PoC 専用ワークフローは専用ブランチの push のみを対象とし、Azure ログイン、デプロイ、既存 CI/CD 変更を行わない。既存 CD の手動実行は行わない。
 - GitHub リポジトリは公開設定。基準版の取得のみに先行使用する。PoC の未公開素材・コピーやスクリーンショットの公開可否を確認し、非公開情報を commit / Actions artifact に含めない。
-- GitHub runner では Staging・no-launch-profile・loopback のみで起動し、計測許可は false、広告 URL/pixel は example.invalid を使用。本番資格情報を渡さない。ブラウザはページを開く前に外部リクエストを捕捉し遮断、外部送信を伴う操作や問い合わせ送信を行わない。サーバーは既存トップページの GET だけを対象とし microCMS/SMTP の接続や実メールを試験しない。
+- GitHub runner では Staging・発行済みアプリ（本番同様に dotnet publish）・loopback のみで起動し、計測許可は false、広告 URL/pixel は example.invalid を使用。本番資格情報を渡さない。ブラウザはページを開く前に外部リクエストを捕捉し遮断、外部送信を伴う操作や問い合わせ送信を行わない。サーバーは既存トップページの GET だけを対象とし microCMS/SMTP の接続や実メールを試験しない。
 - 公開前の本番相当計測テスト、正式文言・画像、実端末、アクセシビリティ、回帰、性能検証は詳細テスト計画に従う。PoC は代替しない。
 
 ## PoC 判定
