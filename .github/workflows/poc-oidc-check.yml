@@ -1,0 +1,27 @@
+name: PoC OIDC subject check
+on:
+  push:
+    branches: ['poc/top-page-ui']
+    paths: ['.github/workflows/poc-oidc-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/poc/top-page-ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Verify subject metadata only (never log the JWT)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const jwt = await core.getIDToken('api://AzureADTokenExchange');
+            const claims = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString());
+            const oldSubject = 'repo:Kinagaki-525/LifePlan:ref:refs/heads/poc/top-page-ui';
+            const immutableSubject = 'repo:Kinagaki-525@89686218/LifePlan@1210657722:ref:refs/heads/poc/top-page-ui';
+            if (claims.sub === oldSubject) core.info('PoC OIDC subject format: legacy branch format');
+            else if (claims.sub === immutableSubject) core.info('PoC OIDC subject format: immutable branch format');
+            else core.setFailed('Unexpected OIDC subject; do not grant Azure access.');
