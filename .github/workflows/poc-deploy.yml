@@ -69,12 +69,13 @@ jobs:
           echo 'Free SKU verified.'
           test "$(az webapp show -g "$POC_RG" -n "$POC_APP" --query httpsOnly -o tsv)" = true
           echo 'HTTPS only verified.'
-          test "$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query platform.enabled -o tsv)" = true
-          test "$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query globalValidation.requireAuthentication -o tsv)" = true
-          identities="$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query 'length(identityProviders.azureActiveDirectory.validation.defaultAuthorizationPolicy.allowedPrincipals.identities || `[]`)' -o tsv)"
-          test "$identities" -gt 0
-          echo 'Authentication and identity allowlist verified.'
           site_id="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query id -o tsv)"
+          # Read the v2 ARM configuration without secrets; the CLI auth show command can expose legacy fields.
+          auth="$(az rest --method get --url "https://management.azure.com${site_id}/config/authsettingsV2?api-version=2026-03-15" --query properties -o json)"
+          jq -e '.platform.enabled == true' <<<"$auth" >/dev/null || { echo 'Authentication platform is not verified'; exit 1; }
+          jq -e '.globalValidation.requireAuthentication == true and ((.globalValidation.excludedPaths // []) | length == 0)' <<<"$auth" >/dev/null || { echo 'Authentication is not required on all paths'; exit 1; }
+          jq -e '(.identityProviders.azureActiveDirectory.validation.defaultAuthorizationPolicy.allowedPrincipals.identities // []) | length > 0' <<<"$auth" >/dev/null || { echo 'Identity allowlist is not verified'; exit 1; }
+          echo 'Authentication and identity allowlist verified.'
           test "$(az resource show --ids "$site_id/basicPublishingCredentialsPolicies/scm" --api-version 2023-12-01 --query properties.allow -o tsv)" = false
           test "$(az resource show --ids "$site_id/basicPublishingCredentialsPolicies/ftp" --api-version 2023-12-01 --query properties.allow -o tsv)" = false
           echo 'SCM and FTP basic publishing credentials are disabled.'
@@ -179,12 +180,13 @@ jobs:
           echo 'Free SKU verified.'
           test "$(az webapp show -g "$POC_RG" -n "$POC_APP" --query httpsOnly -o tsv)" = true
           echo 'HTTPS only verified.'
-          test "$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query platform.enabled -o tsv)" = true
-          test "$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query globalValidation.requireAuthentication -o tsv)" = true
-          identities="$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query 'length(identityProviders.azureActiveDirectory.validation.defaultAuthorizationPolicy.allowedPrincipals.identities || `[]`)' -o tsv)"
-          test "$identities" -gt 0
-          echo 'Authentication and identity allowlist verified.'
           site_id="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query id -o tsv)"
+          # Read the v2 ARM configuration without secrets; the CLI auth show command can expose legacy fields.
+          auth="$(az rest --method get --url "https://management.azure.com${site_id}/config/authsettingsV2?api-version=2026-03-15" --query properties -o json)"
+          jq -e '.platform.enabled == true' <<<"$auth" >/dev/null || { echo 'Authentication platform is not verified'; exit 1; }
+          jq -e '.globalValidation.requireAuthentication == true and ((.globalValidation.excludedPaths // []) | length == 0)' <<<"$auth" >/dev/null || { echo 'Authentication is not required on all paths'; exit 1; }
+          jq -e '(.identityProviders.azureActiveDirectory.validation.defaultAuthorizationPolicy.allowedPrincipals.identities // []) | length > 0' <<<"$auth" >/dev/null || { echo 'Identity allowlist is not verified'; exit 1; }
+          echo 'Authentication and identity allowlist verified.'
           test "$(az resource show --ids "$site_id/basicPublishingCredentialsPolicies/scm" --api-version 2023-12-01 --query properties.allow -o tsv)" = false
           test "$(az resource show --ids "$site_id/basicPublishingCredentialsPolicies/ftp" --api-version 2023-12-01 --query properties.allow -o tsv)" = false
           echo 'SCM and FTP basic publishing credentials are disabled.'
