@@ -1,52 +1,32 @@
 # LifePlan
 
-ASP.NET Core MVC と Razor Views を使ったライフプランシミュレーターアプリです。
+「ふたりの家計」の Web アプリです。ASP.NET Core MVC と Razor Views を使い、家族構成、収入、支出、ライフイベントをもとに将来のキャッシュフローと貯蓄推移を確認できるライフプランシミュレーターと、microCMS による記事表示機能などを提供します。
 
-## 概要
+## ディレクトリ構成
 
-このリポジトリは、家族構成、収入、支出、ライフイベントをもとに将来のキャッシュフローと貯蓄推移を確認するためのプロジェクトです。
-既存の MVC 構成を尊重しつつ、責務が分かりやすい構成を保つことを目的としています。
+- `LifePlan/`: アプリケーション本体
+- `LifePlan.Tests/`: 自動テスト
+- `docs/`: 機能仕様・実装方針・開発ガイドの正本
+- `specs/`: Spec Kit の機能単位の作業成果物
+- `infra/`: Azure インフラ・運用手順
 
-## ディレクトリ方針
+## 開発を始める前に
 
-- `LifePlan/` : アプリケーション本体
-- `docs/` : 設計メモ、画面仕様、作業メモなどのドキュメント
+- [AGENTS.md](AGENTS.md): 人間・AI エージェント共通の作業ルールと参照先
+- [共通ガイドライン](.github/copilot-introduction.md): 責務分離、命名、実装・テスト方針
+- [AI 駆動開発の標準ワークフロー](docs/ai-development/workflow.md): Codex・Claude Code による実装、検証、PR、独立レビュー
+- [ドキュメント索引](docs/index.md): 機能ごとの仕様・実装方針・共通ガイド
 
-## 開発方針
+## 開発時の確認
 
-- 既存の命名規則とディレクトリ構成を優先する
-- 必要最小限の変更で目的を達成する
-- 関係のないファイルへ波及する変更は避ける
-- Service クラスを追加する場合は、対応する interface を `Application/Interfaces` または適切な Interfaces フォルダに定義する
-- Service の interface / class / file 名は `{機能名}Service` を基本とする（例：`ILifePlanPageService.cs`, `LifePlanPageService.cs`）
-- Service のメソッド名には `Service` を付けず、処理内容を動詞句で表す
-- Controller や他レイヤーから Service を利用する場合は、原則として interface 経由で依存させる
-- ViewModel、Domain 型、DTO の責務を混在させず、境界をまたぐ変換は Mapper に集約する
-- 可能なら変更後にビルド確認を行う
+既存の .NET SDK とローカル設定が用意されている環境で、作業ルールに従ってビルド・テストを行います。
 
-## Codex / Copilot 向け作業ルール
+```sh
+dotnet build LifePlan.slnx -m:1
+dotnet test LifePlan.slnx -m:1
+```
 
-Codex や GitHub Copilot でこのリポジトリを扱う場合は、`.github/copilot-introduction.md` を参照してください。
+- [実機での動作確認手順](docs/common/real-device-testing.md)
+- [インフラ・デプロイ手順](infra/README.md)
 
-## ドキュメント
-
-ドキュメントは `docs/` 配下に配置します。
-
-例:
-
-- 画面仕様
-- 設計メモ
-- 作業ログ
-- 運用メモ
-
-## セットアップ
-
-必要に応じて追記してください。
-
-## 実行方法
-
-必要に応じて追記してください。
-
-## 補足
-
-詳細なメモや今後の方針は `docs/` 配下に整理してください。
+環境構築・ローカル起動の詳細手順は今後の開発基盤整備で補足します。
