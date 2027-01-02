@@ -208,11 +208,66 @@ jobs:
           set -euo pipefail
           host="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query defaultHostName -o tsv)"
           test "$host" = 'lifeplan-poc-top-ui-fjc0febfe4cehsa8.japanwest-01.azurewebsites.net'
-          code="$(curl -sS --retry 3 --max-time 30 -o /dev/null -w '%{http_code}' "https://$host/")"
-          case "$code" in
-            302|401|403) echo 'Anonymous access blocked' ;;
-            *) echo "Unexpected response status: $code"; exit 1 ;;
-          esac
+          test "$(az webapp show -g "$POC_RG" -n "$POC_APP" --query publicNetworkAccess -o tsv)" = Enabled
+          headers="$RUNNER_TEMP/poc-response.headers"
+          code="$(curl -sS --retry 3 --max-time 30 -D "$headers" -o /dev/null -w '%{http_code}' "https://$host/")"
+          test "$code" = 302 || { echo "Expected authentication redirect, got $code"; exit 1; }
+          grep -qiE '^location: (https://login\.microsoftonline\.com/|https://lifeplan-poc-top-ui-fjc0febfe4cehsa8\.japanwest-01\.azurewebsites\.net/\.auth/login/aad|/\.auth/login/aad)' "$headers"
+          echo 'Anonymous request correctly redirected to authentication.'
+      - name: Logout
+        if: always()
+        run: az logout
+
+  close-on-failure:
+    needs: [preflight, build, deploy]
+    if: always() && github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true' && (needs.preflight.result != 'success' || needs.build.result != 'success' || needs.deploy.result != 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CORE_OUTPUT: none
+      POC_APP: lifeplan-poc-top-ui
+      POC_RG: rg-lifeplan-poc-jpw
+    steps:
+      - name: Verify and mask dedicated login identifiers
+        env:
+          POC_CLIENT: ${{ secrets.POC_AZURE_CLIENT_ID }}
+          POC_TENANT: ${{ vars.POC_AZURE_TENANT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$POC_CLIENT" && test -n "$POC_TENANT" || {
+            echo 'Dedicated PoC identifiers are not ready.'
+            exit 1
+          }
+          echo "::add-mask::$POC_CLIENT"
+          echo "::add-mask::$POC_TENANT"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.POC_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.POC_AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Select the single subscription accessible to the PoC identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(az account list --query "[?state=='Enabled'] | length(@)" -o tsv)"
+          test "$count" = 1 || { echo 'Expected exactly one enabled subscription; refusing to continue.'; exit 1; }
+          subscription="$(az account list --query "[?state=='Enabled'].id | [0]" -o tsv)"
+          test -n "$subscription"
+          echo "::add-mask::$subscription"
+          az account set --subscription "$subscription"
+      - name: Restore closed network on failed deployment (PoC only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          host="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query defaultHostName -o tsv)"
+          test "$host" = 'lifeplan-poc-top-ui-fjc0febfe4cehsa8.japanwest-01.azurewebsites.net'
+          az webapp update -g "$POC_RG" -n "$POC_APP" --set publicNetworkAccess=Disabled --output none
+          test "$(az webapp show -g "$POC_RG" -n "$POC_APP" --query publicNetworkAccess -o tsv)" = Disabled
+          echo 'PoC network access restored to Disabled.'
       - name: Logout
         if: always()
         run: az logout
