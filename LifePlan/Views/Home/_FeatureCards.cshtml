@@ -9,8 +9,8 @@
             {
                 <li>
                     <article id="@feature.Id" class="feature-card">
-                        @* PoC only: reserved slots for the original illustrations, not replacement artwork. *@
-                        <div class="feature-card__image top-image-slot" aria-hidden="true"></div>
+                        <img class="feature-card__image" src="@feature.ImagePath" asp-append-version="true"
+                             width="240" height="200" alt="" loading="lazy" decoding="async" />
                         <h3 class="feature-card__title">@feature.Title</h3>
                         <p class="feature-card__text">@feature.Description</p>
                         @if (feature.IsAvailable && feature.Id == "fp-consultation" && Model.FpConsultationLink is { } fpLink)
@@ -33,12 +33,12 @@
                         {
                             <span class="feature-card__coming"><span aria-hidden="true">Coming Soon...</span><span class="visually-hidden">準備中</span></span>
                         }
-                        <div class="feature-card__meta">
-                            @if (feature.Id == "fp-consultation" && feature.IsAvailable && Model.FpConsultationLink is { IsSponsored: true })
-                            {
+                        @if (feature.Id == "fp-consultation" && feature.IsAvailable && Model.FpConsultationLink is { IsSponsored: true })
+                        {
+                            <div class="feature-card__meta">
                                 <span class="feature-card__pr" aria-label="広告">PR</span>
-                            }
-                        </div>
+                            </div>
+                        }
                     </article>
                 </li>
             }

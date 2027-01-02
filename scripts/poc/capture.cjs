@@ -16,6 +16,7 @@ const viewports = [
   { width: 991, height: 900 },
   { width: 992, height: 900 },
   { width: 1440, height: 900 },
+  { width: 1512, height: 982 },
 ];
 
 async function capture(browser, viewport) {
@@ -87,6 +88,41 @@ async function capture(browser, viewport) {
     if (initialHtml.includes('googletagmanager.com') || initialHtml.includes('feature-card__tracking-pixel')) {
       throw new Error('External tracking markup was emitted in Poc');
     }
+    const illustrationSelectors = [
+      ['img.top-hero__image', 1, [1586, 1020]],
+      ['.top-worry-item__icon img', 4, [160, 156]],
+      ['img.feature-card__image', 6, [240, 200]],
+    ];
+    if (await page.locator('.top-image-slot').count()) {
+      throw new Error('Illustration placeholder still present');
+    }
+    for (const [selector, count, dimensions] of illustrationSelectors) {
+      const items = page.locator(selector);
+      if (await items.count() !== count) {
+        throw new Error('Incorrect illustration count: ' + selector);
+      }
+      const images = await items.evaluateAll(async (nodes, dimensions) => {
+        return Promise.all(nodes.map(async img => {
+          img.loading = 'eager';
+          await img.decode();
+          return {
+            valid: new URL(img.currentSrc || img.src, location.href).origin === location.origin &&
+              img.naturalWidth === dimensions[0] && img.naturalHeight === dimensions[1] &&
+              img.getAttribute('alt') !== null && img.offsetWidth > 0 && img.offsetHeight > 0,
+            alt: img.getAttribute('alt'),
+          };
+        }));
+      }, dimensions);
+      if (images.some(img => !img.valid || (count === 1 ? !img.alt : img.alt !== ''))) {
+        throw new Error('Invalid illustration source, dimensions, or alternative text: ' + selector);
+      }
+    }
+    if (await page.locator('.feature-card h3:visible').count() !== 6 ||
+        await page.locator('.feature-card__text:visible').count() !== 6 ||
+        await page.locator('.top-worry-item__text:visible').count() !== 4) {
+      throw new Error('Expected real HTML feature titles, descriptions and worry text');
+    }
+    result.originalIllustrationsAndNativeText = 'passed';
     const ids = await page.locator('#features .feature-card').evaluateAll(cards => cards.map(card => card.id));
     if (ids.join(',') !== 'life-plan,expense-check,housework,wedding,articles,fp-consultation') {
       throw new Error('Unexpected feature IDs or order: ' + ids.join(','));
@@ -155,7 +191,7 @@ async function capture(browser, viewport) {
     if (await opened.count() !== 2 || !(await faq.nth(0).locator('.top-faq__answer').isVisible())) {
       throw new Error('FAQ did not independently expand via mouse and keyboard');
     }
-    if ([390, 1440].includes(viewport.width)) {
+    if ([390, 1440, 1512].includes(viewport.width)) {
       await page.locator('.top-faq').screenshot({
         path: path.join(output, 'faq-expanded-' + viewport.width + 'px.png'),
         animations: 'disabled',
@@ -166,6 +202,7 @@ async function capture(browser, viewport) {
     if (await opened.count() !== 0) {
       throw new Error('FAQ did not collapse via mouse and keyboard');
     }
+    await page.evaluate(() => document.activeElement?.blur());
     result.sectionLayoutAndFaq = 'passed';
     result.featureColumns = columns;
     result.navigationAndTracking = 'passed';

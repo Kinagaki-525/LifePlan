@@ -29,7 +29,15 @@ namespace LifePlan.Tests.Application.Factories
                 Assert.Null(feature.Action);
                 Assert.Null(feature.Fragment);
             });
-            Assert.All(features, feature => Assert.StartsWith("~/images/home/", feature.ImagePath));
+            Assert.Equal(new[]
+            {
+                "~/images/home/feature-life-plan.png",
+                "~/images/home/feature-expense.png",
+                "~/images/home/feature-housework.png",
+                "~/images/home/feature-wedding.png",
+                "~/images/home/feature-articles.png",
+                "~/images/home/feature-fp.png"
+            }, features.Select(feature => feature.ImagePath));
             Assert.NotSame(features, SiteFeatureViewModelFactory.Create(fpAvailable));
         }
     }

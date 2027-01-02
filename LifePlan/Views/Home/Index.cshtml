@@ -47,10 +47,9 @@
                 <a class="app-button app-button--primary top-hero__cta" asp-controller="LifePlan" asp-action="Index"
                    data-cta-position="hero" aria-label="無料でライフプランを作成する">▶ 無料でライフプランを作る</a>
             </div>
-            @* PoC only: original Figma artwork has not yet been exported. Do not replace it with a screenshot. *@
-            <div class="top-hero__image top-image-slot">
-                <span>イラスト素材取得後に反映</span>
-            </div>
+            <img class="top-hero__image" src="~/images/home/hero.png" asp-append-version="true"
+                 width="1586" height="1020" fetchpriority="high"
+                 alt="結婚・子育て・老後を思い描きながら、ふたりでライフプランを考える夫婦" />
         </div>
     </section>
 
@@ -83,10 +82,10 @@
         <div class="top-worries__inner">
             <h2 id="worries-heading" class="top-section-title top-section-title--center">こんなお悩みありませんか？</h2>
             <ul class="top-worries__grid" role="list">
-                <li class="top-worry-item"><span class="top-worry-item__icon top-image-slot" aria-hidden="true"></span><span class="top-worry-item__text">結婚式の費用が心配で式場選びが進まない</span></li>
-                <li class="top-worry-item"><span class="top-worry-item__icon top-image-slot" aria-hidden="true"></span><span class="top-worry-item__text">子どもができたら生活費はどうなるの？</span></li>
-                <li class="top-worry-item"><span class="top-worry-item__icon top-image-slot" aria-hidden="true"></span><span class="top-worry-item__text">夫婦でお金の話をするのが気まずい</span></li>
-                <li class="top-worry-item"><span class="top-worry-item__icon top-image-slot" aria-hidden="true"></span><span class="top-worry-item__text">老後のためにいくら貯蓄すべき？</span></li>
+                <li class="top-worry-item"><span class="top-worry-item__icon" aria-hidden="true"><img src="~/images/home/worry-wedding.png" asp-append-version="true" width="160" height="156" alt="" loading="lazy" decoding="async" /></span><span class="top-worry-item__text">結婚式の費用が心配で式場選びが進まない</span></li>
+                <li class="top-worry-item"><span class="top-worry-item__icon" aria-hidden="true"><img src="~/images/home/worry-child.png" asp-append-version="true" width="160" height="156" alt="" loading="lazy" decoding="async" /></span><span class="top-worry-item__text">子どもができたら生活費はどうなるの？</span></li>
+                <li class="top-worry-item"><span class="top-worry-item__icon" aria-hidden="true"><img src="~/images/home/worry-couple.png" asp-append-version="true" width="160" height="156" alt="" loading="lazy" decoding="async" /></span><span class="top-worry-item__text">夫婦でお金の話をするのが気まずい</span></li>
+                <li class="top-worry-item"><span class="top-worry-item__icon" aria-hidden="true"><img src="~/images/home/worry-retirement.png" asp-append-version="true" width="160" height="156" alt="" loading="lazy" decoding="async" /></span><span class="top-worry-item__text">老後のためにいつから貯蓄すべき？</span></li>
             </ul>
         </div>
     </section>

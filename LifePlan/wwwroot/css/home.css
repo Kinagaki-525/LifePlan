@@ -1,8 +1,8 @@
-/* TOP: PoC layout based on the supplied design references.
-   Reserved illustration slots are removed when the original assets are available. */
+/* TOP: PoC layout using original Figma illustrations and native Razor content. */
 .top-page {
   --ui-color-primary: #67aa82;
   --ui-color-background: #faf6ee;
+  --ui-top-worry-background: #fff8f0;
   --ui-color-primary-action: #2f7d52;
   --ui-color-primary-action-hover: #256b44;
   --ui-color-primary-text: #256b44;
@@ -116,22 +116,13 @@
   font-size: var(--ui-top-font-size-body);
 }
 
-.top-image-slot {
-  display: grid;
-  place-items: center;
-  border: 1px dashed #9ebbae;
-  background: rgba(76, 175, 125, .045);
-  color: var(--ui-color-muted);
-}
-
 .top-hero__image {
+  display: block;
   width: min(100%, 793px);
-  aspect-ratio: 793 / 529;
+  height: auto;
+  aspect-ratio: 1586 / 1020;
+  object-fit: contain;
   justify-self: center;
-  border-radius: var(--ui-radius-sm);
-  padding: var(--ui-space-sm);
-  text-align: center;
-  font-size: var(--ui-font-size-small);
 }
 
 .top-about,
@@ -254,9 +245,20 @@
   flex: 0 0 100px;
   width: 100px;
   height: 100px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
   border-radius: 50%;
-  background: var(--ui-color-background);
+  background: var(--ui-top-worry-background);
   z-index: 1;
+}
+
+.top-worry-item__icon img {
+  display: block;
+  width: 80%;
+  height: auto;
+  aspect-ratio: 160 / 156;
+  object-fit: contain;
 }
 
 .top-worry-item__text {
@@ -268,7 +270,7 @@
   justify-content: center;
   margin-left: -18px;
   padding: var(--ui-space-sm) var(--ui-space-xs) var(--ui-space-sm) calc(18px + var(--ui-space-sm));
-  background: var(--ui-color-background);
+  background: var(--ui-top-worry-background);
   font-size: var(--ui-top-font-size-body);
   text-align: center;
   overflow-wrap: anywhere;
@@ -282,6 +284,7 @@
 .top-features__grid > li {
   display: flex;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .feature-card {
@@ -291,8 +294,8 @@
   min-height: var(--ui-top-feature-card-min-height);
   flex-direction: column;
   align-items: center;
-  gap: var(--ui-space-xs);
-  padding: var(--ui-space-md) var(--ui-space-lg) var(--ui-space-xs);
+  gap: 6px;
+  padding: 12px var(--ui-space-lg);
   border-radius: var(--ui-radius-sm);
   background: var(--ui-color-surface);
   box-shadow: var(--ui-shadow-sm);
@@ -301,9 +304,11 @@
 }
 
 .feature-card__image {
+  display: block;
   width: min(100%, 120px);
-  aspect-ratio: 1;
-  border-radius: var(--ui-radius-sm);
+  height: auto;
+  aspect-ratio: 240 / 200;
+  object-fit: contain;
 }
 
 .feature-card__title {
@@ -323,7 +328,7 @@
 .feature-card__button,
 .feature-card__coming {
   display: inline-flex;
-  width: min(100%, var(--ui-top-cta-width));
+  width: min(100%, 140px);
   min-height: var(--ui-button-min-height);
   align-items: center;
   justify-content: center;
@@ -339,10 +344,11 @@
 }
 
 .feature-card__meta {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
   display: flex;
-  align-self: stretch;
   justify-content: flex-end;
-  min-height: 1.5rem;
 }
 
 .feature-card__pr {
@@ -578,6 +584,19 @@
 
   .top-faq__question {
     min-height: 72px;
+  }
+}
+
+@media (min-width: 992px) {
+  .top-worries {
+    padding-block: clamp(2.75rem, 3.4vw, 3.5rem);
+  }
+}
+
+@container (max-width: 230px) {
+  .feature-card__meta {
+    position: static;
+    align-self: flex-end;
   }
 }
 
