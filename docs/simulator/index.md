@@ -297,15 +297,12 @@ TOP ページにはライフプランシミュレーターへの遷移ボタン�
   - 自動計上しない費用（子どもの携帯料金・小遣い・医療費、大学の下宿費など）
   - 「生活費と教育費の一部費目には重複が残る概算です」
 
-## 7. 仕様分割方針
+## 7. 仕様の管理方針
 
-仕様が肥大化した場合は、本ファイルをインデックスとして残し、詳細を次のファイルへ分割する。
-
-- `docs/simulator/specs/overview.md`：全体概要・スコープ
-- `docs/simulator/specs/input-spec.md`：入力定義
-- `docs/simulator/specs/calculation-spec.md`：計算ロジック
-- `docs/simulator/specs/output-spec.md`：表・グラフ・UI表示
-- `docs/simulator/specs/open-issues.md`：未確定事項
+- 現時点では本ファイルを要件仕様の正本とする。
+- 概要・入力・計算・表示の仕様は現時点では分割しない。
+- 将来仕様が肥大化した場合は、本ファイルを索引として残し、必要になった詳細仕様を分割する方針とする。
+- 未確定事項は引き続き `docs/simulator/specs/open-issues.md` で管理する。
 
 ## 8. 参照
 

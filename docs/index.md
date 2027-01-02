@@ -1,22 +1,28 @@
 # ドキュメント索引
 
-このフォルダは、機能ごとの仕様・実装方針を管理する。
+- 管理対象: 機能ごとの仕様・実装方針、共通の開発ガイド
+- `docs/`: 機能仕様の正本
+- `specs/`: Spec Kit の機能単位の作業成果物
 
-## 構成
+## ライフプランシミュレーター
 
-| フォルダ | 内容 |
-| --- | --- |
-| `simulator/` | ライフプランシミュレーター機能の仕様・実装方針 |
-| `articles/` | microCMS を利用した記事表示機能の仕様・実装方針・記事作成ガイド |
-| `common/` | 複数機能で参照する共通ガイドライン |
-| `ai-development/` | AI 駆動開発の標準手順・Spec Kit・変更レビュー |
+- [統合仕様（要件仕様の正本）](simulator/index.md)
+- [実装方針](simulator/implementation-plan.md)
+- [未決事項](simulator/specs/open-issues.md)
+- [統合前の詳細元資料（参照用）](simulator/web-app-spec.md)
 
-## 正本
+## 記事機能（microCMS）
 
-- ライフプランシミュレーター要件仕様: `docs/simulator/index.md`
-- ライフプランシミュレーター実装方針: `docs/simulator/implementation-plan.md`
-- 記事表示機能仕様: `docs/articles/feature-spec.md`
-- UI実装ガイドライン: `docs/common/ui-implementation-guidelines.md`
+- [機能ドキュメントの概要](articles/README.md)
+- [記事表示機能仕様（要件仕様の正本）](articles/feature-spec.md)
+- [実装方針](articles/implementation-plan.md)
+- [記事作成・本文HTML入稿ガイド](articles/content-authoring-guide.md)
+- [未決事項](articles/open-issues.md)
+
+## 共通ガイド
+
+- [UI実装ガイドライン](common/ui-implementation-guidelines.md)
+- [実機での動作確認手順](common/real-device-testing.md)
 
 ## AI 駆動開発
 
