@@ -1,5 +1,5 @@
 name: Deploy PoC (free App Service)
-# Disabled until the dedicated PoC configuration is complete and approved.
+# Read-only preflight runs on the PoC branch; deployment requires POC_DEPLOY_ENABLED=true.
 on:
   push:
     branches: ['poc/top-page-ui']
@@ -11,6 +11,85 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    if: github.ref == 'refs/heads/poc/top-page-ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CORE_OUTPUT: none
+      POC_APP: lifeplan-poc-top-ui
+      POC_RG: rg-lifeplan-poc-jpw
+    steps:
+      - name: Verify and mask dedicated login identifiers
+        env:
+          POC_CLIENT: ${{ secrets.POC_AZURE_CLIENT_ID }}
+          POC_TENANT: ${{ vars.POC_AZURE_TENANT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$POC_CLIENT" && test -n "$POC_TENANT" || {
+            echo 'Dedicated PoC identifiers are not ready.'
+            exit 1
+          }
+          echo "::add-mask::$POC_CLIENT"
+          echo "::add-mask::$POC_TENANT"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.POC_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.POC_AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Select the single subscription accessible to the PoC identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(az account list --query "[?state=='Enabled'] | length(@)" -o tsv)"
+          test "$count" = 1 || { echo 'Expected exactly one enabled subscription; refusing to continue.'; exit 1; }
+          subscription="$(az account list --query "[?state=='Enabled'].id | [0]" -o tsv)"
+          test -n "$subscription"
+          echo "::add-mask::$subscription"
+          az account set --subscription "$subscription"
+      - name: Verify PoC target and safety settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          host="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query defaultHostName -o tsv)"
+          test "$host" = 'lifeplan-poc-top-ui-fjc0febfe4cehsa8.japanwest-01.azurewebsites.net'
+          echo 'PoC hostname verified.'
+          plan="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query serverFarmId -o tsv)"
+          case "${plan,,}" in
+            */resourcegroups/rg-lifeplan-poc-jpw/providers/microsoft.web/serverfarms/asp-lifeplan-poc-free) ;;
+            *) echo 'Unexpected App Service plan'; exit 1 ;;
+          esac
+          echo 'PoC app service plan verified.'
+          sku="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query sku -o tsv)"
+          case "${sku,,}" in free|f1) ;; *) echo 'Unable to confirm free SKU'; exit 1 ;; esac
+          echo 'Free SKU verified.'
+          test "$(az webapp show -g "$POC_RG" -n "$POC_APP" --query httpsOnly -o tsv)" = true
+          echo 'HTTPS only verified.'
+          test "$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query platform.enabled -o tsv)" = true
+          test "$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query globalValidation.requireAuthentication -o tsv)" = true
+          identities="$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query 'length(identityProviders.azureActiveDirectory.validation.defaultAuthorizationPolicy.allowedPrincipals.identities || `[]`)' -o tsv)"
+          test "$identities" -gt 0
+          echo 'Authentication and identity allowlist verified.'
+          site_id="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query id -o tsv)"
+          test "$(az resource show --ids "$site_id/basicPublishingCredentialsPolicies/scm" --api-version 2023-12-01 --query properties.allow -o tsv)" = false
+          test "$(az resource show --ids "$site_id/basicPublishingCredentialsPolicies/ftp" --api-version 2023-12-01 --query properties.allow -o tsv)" = false
+          echo 'SCM and FTP basic publishing credentials are disabled.'
+          test "$(az webapp config appsettings list -g "$POC_RG" -n "$POC_APP" --query "[?name=='ASPNETCORE_ENVIRONMENT'].value | [0]" -o tsv)" = Poc
+          test "$(az webapp config appsettings list -g "$POC_RG" -n "$POC_APP" --query "[?name=='DOTNET_ENVIRONMENT'].value | [0]" -o tsv)" = Poc
+          test "$(az webapp config appsettings list -g "$POC_RG" -n "$POC_APP" --query "[?name=='Tracking__Enabled'].value | [0]" -o tsv)" = false
+          echo 'PoC environment and disabled tracking verified.'
+      - name: Report the existing public access mode (read only)
+        run: |
+          status="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query publicNetworkAccess -o tsv)"
+          echo "PoC public network status: $status"
+      - name: Logout
+        if: always()
+        run: az logout
+
   build:
     if: github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
@@ -38,7 +117,7 @@ jobs:
           if-no-files-found: error
 
   deploy:
-    needs: build
+    needs: [preflight, build]
     if: github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -54,40 +133,68 @@ jobs:
         with:
           name: poc-deploy-package
           path: ${{ runner.temp }}/poc-deploy
-      - name: Ensure dedicated identifiers are configured
+      - name: Verify and mask dedicated login identifiers
         env:
           POC_CLIENT: ${{ secrets.POC_AZURE_CLIENT_ID }}
-          POC_TENANT: ${{ secrets.POC_AZURE_TENANT_ID }}
-          POC_SUBSCRIPTION: ${{ secrets.POC_AZURE_SUBSCRIPTION_ID }}
+          POC_TENANT: ${{ vars.POC_AZURE_TENANT_ID }}
+        shell: bash
         run: |
-          test -n "$POC_CLIENT" && test -n "$POC_TENANT" && test -n "$POC_SUBSCRIPTION" || {
-            echo 'PoC identifiers are not ready. Refusing deployment.'
+          set -euo pipefail
+          test -n "$POC_CLIENT" && test -n "$POC_TENANT" || {
+            echo 'Dedicated PoC identifiers are not ready.'
             exit 1
           }
+          echo "::add-mask::$POC_CLIENT"
+          echo "::add-mask::$POC_TENANT"
       - uses: azure/login@v2
         with:
           client-id: ${{ secrets.POC_AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.POC_AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.POC_AZURE_SUBSCRIPTION_ID }}
+          tenant-id: ${{ vars.POC_AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Select the single subscription accessible to the PoC identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(az account list --query "[?state=='Enabled'] | length(@)" -o tsv)"
+          test "$count" = 1 || { echo 'Expected exactly one enabled subscription; refusing to continue.'; exit 1; }
+          subscription="$(az account list --query "[?state=='Enabled'].id | [0]" -o tsv)"
+          test -n "$subscription"
+          echo "::add-mask::$subscription"
+          az account set --subscription "$subscription"
       - name: Verify PoC target and safety settings
         shell: bash
         run: |
           set -euo pipefail
+          host="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query defaultHostName -o tsv)"
+          test "$host" = 'lifeplan-poc-top-ui-fjc0febfe4cehsa8.japanwest-01.azurewebsites.net'
+          echo 'PoC hostname verified.'
           plan="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query serverFarmId -o tsv)"
           case "${plan,,}" in
             */resourcegroups/rg-lifeplan-poc-jpw/providers/microsoft.web/serverfarms/asp-lifeplan-poc-free) ;;
             *) echo 'Unexpected App Service plan'; exit 1 ;;
           esac
+          echo 'PoC app service plan verified.'
           sku="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query sku -o tsv)"
           case "${sku,,}" in free|f1) ;; *) echo 'Unable to confirm free SKU'; exit 1 ;; esac
+          echo 'Free SKU verified.'
           test "$(az webapp show -g "$POC_RG" -n "$POC_APP" --query httpsOnly -o tsv)" = true
+          echo 'HTTPS only verified.'
           test "$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query platform.enabled -o tsv)" = true
           test "$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query globalValidation.requireAuthentication -o tsv)" = true
           identities="$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query 'length(identityProviders.azureActiveDirectory.validation.defaultAuthorizationPolicy.allowedPrincipals.identities || `[]`)' -o tsv)"
           test "$identities" -gt 0
+          echo 'Authentication and identity allowlist verified.'
+          site_id="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query id -o tsv)"
+          test "$(az resource show --ids "$site_id/basicPublishingCredentialsPolicies/scm" --api-version 2023-12-01 --query properties.allow -o tsv)" = false
+          test "$(az resource show --ids "$site_id/basicPublishingCredentialsPolicies/ftp" --api-version 2023-12-01 --query properties.allow -o tsv)" = false
+          echo 'SCM and FTP basic publishing credentials are disabled.'
           test "$(az webapp config appsettings list -g "$POC_RG" -n "$POC_APP" --query "[?name=='ASPNETCORE_ENVIRONMENT'].value | [0]" -o tsv)" = Poc
           test "$(az webapp config appsettings list -g "$POC_RG" -n "$POC_APP" --query "[?name=='DOTNET_ENVIRONMENT'].value | [0]" -o tsv)" = Poc
           test "$(az webapp config appsettings list -g "$POC_RG" -n "$POC_APP" --query "[?name=='Tracking__Enabled'].value | [0]" -o tsv)" = false
+          echo 'PoC environment and disabled tracking verified.'
+      - name: Require explicitly enabled public networking for controlled deploy
+        run: |
+          test "$(az webapp show -g "$POC_RG" -n "$POC_APP" --query publicNetworkAccess -o tsv)" = Enabled
       - name: Deploy only to isolated PoC app
         uses: azure/webapps-deploy@v3
         with:
