@@ -197,11 +197,11 @@ jobs:
       - name: Require explicitly enabled public networking for controlled deploy
         run: |
           test "$(az webapp show -g "$POC_RG" -n "$POC_APP" --query publicNetworkAccess -o tsv)" = Enabled
-      - name: Deploy only to isolated PoC app
-        uses: azure/webapps-deploy@v3
-        with:
-          app-name: lifeplan-poc-top-ui
-          package: ${{ runner.temp }}/poc-deploy/poc-package.zip
+      - name: Deploy only to isolated PoC app via Microsoft Entra authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          az webapp deploy --resource-group "$POC_RG" --name "$POC_APP" --src-path "$RUNNER_TEMP/poc-deploy/poc-package.zip" --type zip --restart true --timeout 480000 --output none
       - name: Verify anonymous requests cannot access the UI
         shell: bash
         run: |
