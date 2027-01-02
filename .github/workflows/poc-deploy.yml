@@ -1,0 +1,109 @@
+name: Deploy PoC (free App Service)
+# Disabled until the dedicated PoC configuration is complete and approved.
+on:
+  push:
+    branches: ['poc/top-page-ui']
+
+permissions:
+  contents: read
+concurrency:
+  group: deploy-poc-top-page-ui
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test and publish existing app
+        run: |
+          dotnet restore LifePlan.slnx
+          dotnet build LifePlan.slnx -c Release -m:1 --no-restore
+          dotnet test LifePlan.slnx -c Release -m:1 --no-build
+          dotnet publish LifePlan/LifePlan.csproj -c Release --no-build -o "$RUNNER_TEMP/poc-publish"
+          cd "$RUNNER_TEMP/poc-publish"
+          zip -q -r "$RUNNER_TEMP/poc-package.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: poc-deploy-package
+          path: ${{ runner.temp }}/poc-package.zip
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CORE_OUTPUT: none
+      POC_APP: lifeplan-poc-top-ui
+      POC_RG: rg-lifeplan-poc-jpw
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: poc-deploy-package
+          path: ${{ runner.temp }}/poc-deploy
+      - name: Ensure dedicated identifiers are configured
+        env:
+          POC_CLIENT: ${{ secrets.POC_AZURE_CLIENT_ID }}
+          POC_TENANT: ${{ secrets.POC_AZURE_TENANT_ID }}
+          POC_SUBSCRIPTION: ${{ secrets.POC_AZURE_SUBSCRIPTION_ID }}
+        run: |
+          test -n "$POC_CLIENT" && test -n "$POC_TENANT" && test -n "$POC_SUBSCRIPTION" || {
+            echo 'PoC identifiers are not ready. Refusing deployment.'
+            exit 1
+          }
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.POC_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.POC_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.POC_AZURE_SUBSCRIPTION_ID }}
+      - name: Verify PoC target and safety settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          plan="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query serverFarmId -o tsv)"
+          case "${plan,,}" in
+            */resourcegroups/rg-lifeplan-poc-jpw/providers/microsoft.web/serverfarms/asp-lifeplan-poc-free) ;;
+            *) echo 'Unexpected App Service plan'; exit 1 ;;
+          esac
+          sku="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query sku -o tsv)"
+          case "${sku,,}" in free|f1) ;; *) echo 'Unable to confirm free SKU'; exit 1 ;; esac
+          test "$(az webapp show -g "$POC_RG" -n "$POC_APP" --query httpsOnly -o tsv)" = true
+          test "$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query platform.enabled -o tsv)" = true
+          test "$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query globalValidation.requireAuthentication -o tsv)" = true
+          identities="$(az webapp auth show -g "$POC_RG" -n "$POC_APP" --query 'length(identityProviders.azureActiveDirectory.validation.defaultAuthorizationPolicy.allowedPrincipals.identities || `[]`)' -o tsv)"
+          test "$identities" -gt 0
+          test "$(az webapp config appsettings list -g "$POC_RG" -n "$POC_APP" --query "[?name=='ASPNETCORE_ENVIRONMENT'].value | [0]" -o tsv)" = Poc
+          test "$(az webapp config appsettings list -g "$POC_RG" -n "$POC_APP" --query "[?name=='DOTNET_ENVIRONMENT'].value | [0]" -o tsv)" = Poc
+          test "$(az webapp config appsettings list -g "$POC_RG" -n "$POC_APP" --query "[?name=='Tracking__Enabled'].value | [0]" -o tsv)" = false
+      - name: Deploy only to isolated PoC app
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: lifeplan-poc-top-ui
+          package: ${{ runner.temp }}/poc-deploy/poc-package.zip
+      - name: Verify anonymous requests cannot access the UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          host="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query defaultHostName -o tsv)"
+          test "$host" = 'lifeplan-poc-top-ui-fjc0febfe4cehsa8.japanwest-01.azurewebsites.net'
+          code="$(curl -sS --retry 3 --max-time 30 -o /dev/null -w '%{http_code}' "https://$host/")"
+          case "$code" in
+            302|401|403) echo 'Anonymous access blocked' ;;
+            *) echo "Unexpected response status: $code"; exit 1 ;;
+          esac
+      - name: Logout
+        if: always()
+        run: az logout
