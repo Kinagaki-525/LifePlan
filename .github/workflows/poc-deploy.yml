@@ -58,7 +58,7 @@ jobs:
           host="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query defaultHostName -o tsv)"
           test "$host" = 'lifeplan-poc-top-ui-fjc0febfe4cehsa8.japanwest-01.azurewebsites.net'
           echo 'PoC hostname verified.'
-          plan="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query serverFarmId -o tsv)"
+          plan="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query 'appServicePlanId || serverFarmId' -o tsv)"
           case "${plan,,}" in
             */resourcegroups/rg-lifeplan-poc-jpw/providers/microsoft.web/serverfarms/asp-lifeplan-poc-free) ;;
             *) echo 'Unexpected App Service plan'; exit 1 ;;
@@ -168,7 +168,7 @@ jobs:
           host="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query defaultHostName -o tsv)"
           test "$host" = 'lifeplan-poc-top-ui-fjc0febfe4cehsa8.japanwest-01.azurewebsites.net'
           echo 'PoC hostname verified.'
-          plan="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query serverFarmId -o tsv)"
+          plan="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query 'appServicePlanId || serverFarmId' -o tsv)"
           case "${plan,,}" in
             */resourcegroups/rg-lifeplan-poc-jpw/providers/microsoft.web/serverfarms/asp-lifeplan-poc-free) ;;
             *) echo 'Unexpected App Service plan'; exit 1 ;;
