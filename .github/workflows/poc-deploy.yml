@@ -87,12 +87,45 @@ jobs:
         run: |
           status="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query publicNetworkAccess -o tsv)"
           echo "PoC public network status: $status"
+      - name: Read startup diagnostics without opening public network
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode="$(az webapp show -g "$POC_RG" -n "$POC_APP" --query publicNetworkAccess -o tsv)"
+          test "$mode" = Disabled || { echo 'Expected closed network for diagnosis'; exit 1; }
+          az webapp config show -g "$POC_RG" -n "$POC_APP" --query '{runtime:linuxFxVersion,startupCommandConfigured:appCommandLine!=`null` && appCommandLine!=`""`,alwaysOn:alwaysOn}' -o json
+          # Only report categorical diagnostic markers, never raw startup logs or credentials.
+          export DIAGNOSTIC_FILE="$RUNNER_TEMP/startup-diagnostic.txt"
+          if timeout 75s az webapp log startup show -g "$POC_RG" -n "$POC_APP" -o json >"$DIAGNOSTIC_FILE" 2>&1; then
+            echo 'Startup diagnostic was retrieved.'
+          else
+            echo 'Startup diagnostic command returned a failure.'
+          fi
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          log = Path(os.environ["DIAGNOSTIC_FILE"]).read_text(errors="replace")
+          patterns = {
+            "missing_runtime": r"you must install or update .net|framework.*was not found|no frameworks were found|compatible framework version",
+            "missing_entrypoint": r"could not execute because the specified command or file was not found|application .*\.dll.*does not exist|no such file or directory",
+            "port_timeout": r"didn.t respond to http pings|failed to respond.*port|startup time limit|failed to start within",
+            "oom": r"out of memory|oomkilled|exit code 137",
+            "permission_denied": r"permission denied|forbidden|403|access denied",
+            "unavailable_command": r"unrecognized arguments|misspelled or not recognized|not found|not supported",
+            "app_exception": r"unhandled exception|system\.[A-Za-z]+Exception",
+            "started": r"now listening on|application started",
+          }
+          for label, pattern in patterns.items():
+              print(f"{label}: {bool(re.search(pattern, log, re.I))}")
+          print(f"Diagnostic bytes: {len(log.encode())}")
+          PY
+          rm -f "$DIAGNOSTIC_FILE"
       - name: Logout
         if: always()
         run: az logout
 
   build:
-    if: github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true' && vars.POC_DEPLOY_RETRY_APPROVED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -119,7 +152,7 @@ jobs:
 
   deploy:
     needs: [preflight, build]
-    if: github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true' && vars.POC_DEPLOY_RETRY_APPROVED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -220,7 +253,7 @@ jobs:
 
   close-on-failure:
     needs: [preflight, build, deploy]
-    if: always() && github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true' && (needs.preflight.result != 'success' || needs.build.result != 'success' || needs.deploy.result != 'success')
+    if: always() && github.ref == 'refs/heads/poc/top-page-ui' && vars.POC_DEPLOY_ENABLED == 'true' && vars.POC_DEPLOY_RETRY_APPROVED == 'true' && (needs.preflight.result != 'success' || needs.build.result != 'success' || needs.deploy.result != 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
